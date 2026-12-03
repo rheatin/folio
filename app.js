@@ -16,6 +16,7 @@ const CACHE_PREFIX = "folio:cache:";
 const MAX_LIST = 34;
 const MAX_GALLERY = 24;
 const WEATHER_KEY = "folio:weather";
+const CHECK_MIN_AGE = 5 * 60_000;
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;
@@ -82,15 +83,22 @@ const weatherBtn = document.querySelector("#weather");
 const weatherSep = document.querySelector("#weather-sep");
 const updatedEl = document.querySelector("#updated");
 const updatedSep = document.querySelector("#updated-sep");
+const freshBar = document.querySelector("#fresh");
+const freshRefreshBtn = document.querySelector("#fresh-refresh");
+const freshDismissBtn = document.querySelector("#fresh-dismiss");
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
+const pendingCache = new Map();
 const errors = new Map();
 const loading = new Set();
 const inflight = new Map();
 const paintTimers = new Map();
 let activeMenu = null;
 let activeDialog = null;
+let checkToken = 0;
+let checkingAll = false;
+let freshDismissed = false;
 let weatherCache = null;
 let weatherLoading = false;
 let weatherError = false;
@@ -315,16 +323,18 @@ async function boot() {
   renderWeather();
   if (!config.weather && config.weatherAuto !== false) {
     locateWeather();
-  } else if (config.weather) {
+  } else if (config.weather && !sameWeatherLocation(weatherCache, config.weather)) {
     refreshWeather();
   }
-  for (const column of config.columns) refreshColumn(column, { force: true });
+  checkForUpdates();
 }
 
 function bindChrome() {
   refreshBtn.replaceChildren(iconEl("refresh"));
   refreshBtn.addEventListener("click", refreshAll);
   themeBtn.addEventListener("click", toggleTheme);
+  freshRefreshBtn.addEventListener("click", applyPending);
+  freshDismissBtn.addEventListener("click", dismissFresh);
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
@@ -384,6 +394,11 @@ function renderBoard({ animate = false } = {}) {
   for (const timer of paintTimers.values()) clearTimeout(timer);
   paintTimers.clear();
   closeMenu();
+  const active = new Set(config.columns.flatMap((column) => column.sources.map((source) => source.url)));
+  for (const url of pendingCache.keys()) {
+    if (!active.has(url)) pendingCache.delete(url);
+  }
+  if (!pendingCache.size) hideFresh();
   board.replaceChildren();
   document.body.classList.toggle("is-empty", config.columns.length === 0);
   refreshBtn.disabled = config.columns.length === 0;
@@ -1122,7 +1137,104 @@ function ensureSource(source, force = false) {
   return task;
 }
 
+function hasNewItems(cached, fresh) {
+  if (!cached || !Array.isArray(cached.items)) return true;
+  const links = new Set(cached.items.map((item) => item.link).filter(Boolean));
+  return fresh.items.some((item) => (item.link ? !links.has(item.link) : true));
+}
+
+async function checkSource(source, token) {
+  const startedAt = Date.now();
+  try {
+    const data = await fetchFeed(source.url, source);
+    if (!Array.isArray(data.items) || !data.items.length || token !== checkToken) return;
+    const current = cache[source.url];
+    if (!current || (Number(current.at) || 0) > startedAt) return;
+    const entry = { ...data, at: Date.now() };
+    if (hasNewItems(current, entry)) pendingCache.set(source.url, entry);
+  } catch {
+    /* background checks are silent; cached content stays */
+  }
+}
+
+async function checkForUpdates() {
+  if (!config.columns.length || checkingAll) return;
+  const token = ++checkToken;
+  checkingAll = true;
+  pendingCache.clear();
+  hideFresh();
+  const checked = new Set();
+  const jobs = [];
+
+  for (const column of config.columns) {
+    for (const source of column.sources) {
+      if (!cache[source.url]) {
+        jobs.push(
+          ensureSource(source, true)
+            .catch(() => {})
+            .finally(() => {
+              if (token === checkToken) queuePaint(column);
+            })
+        );
+        continue;
+      }
+      const age = Date.now() - (Number(cache[source.url].at) || 0);
+      if (age < CHECK_MIN_AGE || checked.has(source.url)) continue;
+      checked.add(source.url);
+      jobs.push(checkSource(source, token));
+    }
+  }
+
+  await Promise.allSettled(jobs);
+  if (token !== checkToken) return;
+  checkingAll = false;
+  renderUpdated();
+  if (pendingCache.size && !freshDismissed) showFresh();
+}
+
+function showFresh() {
+  if (freshDismissed) return;
+  freshBar.hidden = false;
+}
+
+function hideFresh() {
+  freshBar.hidden = true;
+}
+
+function dismissFresh() {
+  freshDismissed = true;
+  hideFresh();
+}
+
+async function applyPending() {
+  if (!pendingCache.size) return;
+  checkToken += 1;
+  checkingAll = false;
+  const active = new Set(config.columns.flatMap((column) => column.sources.map((source) => source.url)));
+  const applied = new Set();
+  for (const [url, entry] of pendingCache) {
+    if (!active.has(url)) continue;
+    cache[url] = entry;
+    errors.delete(url);
+    applied.add(url);
+  }
+  pendingCache.clear();
+  hideFresh();
+  if (applied.size) {
+    await Promise.allSettled([...applied].map((url) => saveCache(url, cache[url])));
+  }
+  for (const column of config.columns) {
+    if (column.sources.some((source) => applied.has(source.url))) queuePaint(column);
+  }
+  renderUpdated();
+  if (config.weather) refreshWeather();
+}
+
 async function refreshColumn(column, { force = false } = {}) {
+  if (force) {
+    for (const source of column.sources) pendingCache.delete(source.url);
+    if (!pendingCache.size) hideFresh();
+  }
   const jobs = column.sources.map((source) =>
     ensureSource(source, force)
       .catch(() => {})
@@ -1135,6 +1247,10 @@ async function refreshColumn(column, { force = false } = {}) {
 
 async function refreshAll() {
   if (!config.columns.length) return;
+  checkToken += 1;
+  checkingAll = false;
+  pendingCache.clear();
+  hideFresh();
   refreshBtn.disabled = true;
   refreshBtn.classList.add("is-busy");
   const jobs = config.columns.map((column) => refreshColumn(column, { force: true }));
@@ -1309,7 +1425,12 @@ function openEditor(existing = null) {
             <span class="selected-count">0</span>
           </div>
           <div class="selected-sources"></div>
-          <p class="editor-note">Folio 每 30 分钟抓取一次，内容只缓存在本地，也可以随时手动刷新。</p>
+          <p class="editor-note">打开新标签页会保留上次缓存；发现新内容时顶部会提示，由你决定何时刷新。内容只缓存在本地。</p>
+          <div class="editor-data">
+            <button class="data-link export-config" type="button">导出配置</button>
+            <button class="data-link import-config" type="button">导入配置</button>
+            <input class="import-file" type="file" accept="application/json,.json" hidden>
+          </div>
         </aside>
         <section class="source-panel">
           <div class="source-search">
@@ -1376,6 +1497,57 @@ function openEditor(existing = null) {
     if (tone) hintEl.dataset.tone = tone;
     else delete hintEl.dataset.tone;
   }
+
+  const exportBtn = dialog.querySelector(".export-config");
+  const importBtn = dialog.querySelector(".import-config");
+  const importFile = dialog.querySelector(".import-file");
+
+  exportBtn.addEventListener("click", () => {
+    const payload = JSON.stringify({ app: "folio", version: 1, config }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "folio-config.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setHint("已导出当前配置。");
+  });
+
+  importBtn.addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    importFile.value = "";
+    if (file.size > 128 * 1024) {
+      setHint("配置文件过大。", "error");
+      return;
+    }
+    try {
+      const raw = JSON.parse(await file.text());
+      const next = normalizeConfig(raw.config || raw);
+      if (!next) throw new Error("invalid config");
+      if (!confirm("导入会替换所有栏目和设置，继续？")) return;
+      checkToken += 1;
+      checkingAll = false;
+      pendingCache.clear();
+      hideFresh();
+      freshDismissed = false;
+      next.updatedAt = Date.now();
+      config = next;
+      weatherCache = null;
+      await writeLocal({ [WEATHER_KEY]: null });
+      await saveConfig();
+      applyTheme();
+      renderBoard({ animate: true });
+      renderWeather();
+      if (config.weather) refreshWeather();
+      for (const column of config.columns) refreshColumn(column, { force: true });
+      dialog.close();
+    } catch (error) {
+      setHint("配置文件无法解析。", "error");
+    }
+  });
 
   function isSelected(url) {
     return selected.some((source) => source.url === url);

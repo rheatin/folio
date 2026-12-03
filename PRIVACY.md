@@ -14,7 +14,7 @@ Folio is a Chrome new tab extension. It does not collect, sell, share, or transm
 
 Requests are made directly from the extension page:
 
-- RSS/Atom feeds are fetched from the publisher URLs configured by the user.
+- RSS/Atom feeds are fetched from the publisher URLs configured by the user. Cached feeds older than five minutes may be checked in the background for new items; new items stay pending until you choose to refresh.
 - Weather city search and forecast data use [Open-Meteo](https://open-meteo.com/).
 - When automatic location is used, BigDataCloud's reverse-geocoding client converts rounded coordinates into a city name.
 - Source icons use Google's public favicon service.
@@ -25,6 +25,8 @@ These third-party services receive normal request data such as an IP address, ro
 ## Location
 
 Geolocation is optional. The extension asks for it only to choose a weather city automatically on first use, or when you explicitly click "使用当前位置". You can deny it and search for a city manually. The resulting city and rounded coordinates are stored in your synced configuration so weather can load on other devices; they are never sent to the developer.
+
+You can export or import the configuration as a JSON file from the editor. That file is read locally by the extension and is never uploaded to the developer.
 
 ## Permissions
 
