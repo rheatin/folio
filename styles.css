@@ -240,6 +240,11 @@ a {
   font-size: 10px;
 }
 
+.weather .weather-state {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 .weather .weather-temp {
   color: var(--ink);
   font-size: 11.5px;
@@ -274,7 +279,27 @@ a {
 }
 
 .icon-btn.add-top {
-  display: none;
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 8px 18px -10px light-dark(rgba(168, 74, 44, 0.75), rgba(0, 0, 0, 0.8));
+  transition: filter 0.2s, transform 0.2s;
+}
+
+.icon-btn.add-top:hover:not(:disabled) {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.icon-btn.add-top:active {
+  transform: scale(0.97);
 }
 
 .icon-btn {
@@ -311,7 +336,7 @@ a {
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 0 var(--pad) 84px;
+  padding: 0 var(--pad) 26px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
@@ -1150,35 +1175,6 @@ a {
   justify-content: center;
 }
 
-/* ---------- floating add ---------- */
-
-.fab {
-  position: fixed;
-  z-index: 30;
-  right: 22px;
-  bottom: 22px;
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  box-shadow: 0 12px 30px -10px light-dark(rgba(168, 74, 44, 0.55), rgba(0, 0, 0, 0.8)),
-    0 2px 8px light-dark(rgba(36, 32, 25, 0.12), rgba(0, 0, 0, 0.4));
-  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.2s;
-}
-
-.fab:hover {
-  transform: translateY(-2px) scale(1.03);
-  filter: brightness(1.03);
-}
-
-.fab:active {
-  transform: scale(0.98);
-}
-
-body.is-empty .fab,
 body.is-empty #refresh,
 body.is-empty #add-top {
   display: none;
@@ -1387,6 +1383,14 @@ body.is-empty #add-top {
   font-size: 9.5px;
   letter-spacing: 0.02em;
   color: var(--faint);
+}
+
+.weather-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .weather-foot .btn {
@@ -1971,7 +1975,7 @@ body.is-empty #add-top {
     flex-direction: column;
     height: auto;
     overflow: visible;
-    padding-bottom: 92px;
+    padding-bottom: 28px;
   }
 
   .card {
@@ -1987,23 +1991,12 @@ body.is-empty #add-top {
     overscroll-behavior: auto;
   }
 
-  .icon-btn.add-top {
-    display: inline-grid;
-  }
 
-  .fab {
-    display: none;
-  }
 
   .empty-board {
     width: 100%;
     margin: 8vh auto;
     padding: 46px 26px 42px;
-  }
-
-  .fab {
-    right: 18px;
-    bottom: 18px;
   }
 
   .editor {

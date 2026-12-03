@@ -16,7 +16,6 @@ const CACHE_PREFIX = "folio:cache:";
 const MAX_LIST = 34;
 const MAX_GALLERY = 24;
 const WEATHER_KEY = "folio:weather";
-const WEATHER_TTL = 30 * 60 * 1000;
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;
@@ -75,7 +74,6 @@ const ICONS = {
 const board = document.querySelector("#board");
 const refreshBtn = document.querySelector("#refresh");
 const themeBtn = document.querySelector("#theme");
-const addBtn = document.querySelector("#add");
 const addTopBtn = document.querySelector("#add-top");
 const dateEl = document.querySelector("#date");
 const weekdayEl = document.querySelector("#weekday");
@@ -96,6 +94,7 @@ let activeDialog = null;
 let weatherCache = null;
 let weatherLoading = false;
 let weatherError = false;
+let weatherLocating = false;
 
 const el = (tag, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -241,6 +240,7 @@ function normalizeConfig(raw) {
     version: 1,
     theme,
     weather: prevWeather,
+    weatherAuto: raw.weatherAuto !== false,
     updatedAt: Number(raw.updatedAt) || 0,
     columns,
   };
@@ -251,6 +251,7 @@ function seedConfig() {
     version: 1,
     theme: "auto",
     weather: null,
+    weatherAuto: true,
     updatedAt: Date.now(),
     columns: DEFAULT_COLUMNS.map((spec) => ({
       id: uid(),
@@ -312,15 +313,18 @@ async function boot() {
   setInterval(renderClock, 30_000);
   renderBoard({ animate: true });
   renderWeather();
-  refreshWeather(false);
-  for (const column of config.columns) refreshColumn(column, { force: false });
+  if (!config.weather && config.weatherAuto !== false) {
+    locateWeather();
+  } else if (config.weather) {
+    refreshWeather();
+  }
+  for (const column of config.columns) refreshColumn(column, { force: true });
 }
 
 function bindChrome() {
   refreshBtn.replaceChildren(iconEl("refresh"));
   refreshBtn.addEventListener("click", refreshAll);
   themeBtn.addEventListener("click", toggleTheme);
-  addBtn.addEventListener("click", () => openEditor());
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
@@ -461,6 +465,13 @@ function renderWeather() {
 
   if (!location) {
     weatherBtn.classList.add("is-unset");
+    if (weatherLocating) {
+      weatherBtn.append(iconEl("pin"));
+      weatherBtn.append(el("span", "weather-city", "定位中…"));
+      weatherBtn.title = "正在获取当前位置";
+      weatherBtn.setAttribute("aria-label", "正在获取当前位置");
+      return;
+    }
     weatherBtn.append(iconEl("cloud"));
     weatherBtn.append(el("span", "weather-city", "添加天气"));
     weatherBtn.title = "设置天气城市";
@@ -473,6 +484,8 @@ function renderWeather() {
   const info = weatherInfo(cached?.code, cached?.isDay);
   weatherBtn.append(iconEl(weatherLoading && !cached ? "cloud" : info.icon));
   weatherBtn.append(el("span", "weather-city", shortCity(location.name)));
+  const statusLabel = cached ? info.label : weatherLoading ? "更新中" : "天气";
+  weatherBtn.append(el("span", "weather-state", statusLabel));
   const temperature =
     cached && Number.isFinite(cached.temperature)
       ? `${Math.round(cached.temperature)}°`
@@ -534,17 +547,77 @@ async function fetchWeatherFor(location) {
   };
 }
 
-async function refreshWeather(force = false) {
+function getBrowserPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("这个浏览器不支持定位"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+      (error) => reject(error),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
+    );
+  });
+}
+
+async function reverseGeocode(latitude, longitude) {
+  try {
+    const data = await fetchJson(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=zh`,
+      10000
+    );
+    return {
+      name: data.city || data.locality || data.principalSubdivision || "当前位置",
+      admin1: data.principalSubdivision || "",
+      country: data.countryName || "",
+    };
+  } catch {
+    return { name: "当前位置", admin1: "", country: "" };
+  }
+}
+
+async function locateWeather({ dialog = null } = {}) {
+  if (weatherLocating) return false;
+  weatherLocating = true;
+  renderWeather();
+  try {
+    const position = await getBrowserPosition();
+    const latitude = Number(position.latitude.toFixed(2));
+    const longitude = Number(position.longitude.toFixed(2));
+    const place = await reverseGeocode(latitude, longitude);
+    config.weather = {
+      name: place.name || "当前位置",
+      admin1: place.admin1 || "",
+      country: place.country || "",
+      latitude,
+      longitude,
+    };
+    config.weatherAuto = false;
+    weatherCache = null;
+    weatherError = false;
+    await saveConfig();
+    if (dialog && dialog.isConnected) dialog.close();
+    weatherLocating = false;
+    renderWeather();
+    await refreshWeather();
+    return true;
+  } catch (error) {
+    config.weatherAuto = false;
+    await saveConfig().catch(() => {});
+    weatherLocating = false;
+    weatherError = false;
+    renderWeather();
+    console.warn("Folio: could not locate weather", error);
+    return false;
+  }
+}
+
+async function refreshWeather() {
   const location = config.weather;
   if (!location) {
     weatherLoading = false;
     weatherError = false;
-    renderWeather();
-    return;
-  }
-
-  const cached = sameWeatherLocation(weatherCache, location) ? weatherCache : null;
-  if (!force && cached && Date.now() - (cached.at || 0) < WEATHER_TTL) {
     renderWeather();
     return;
   }
@@ -591,7 +664,10 @@ function openWeatherDialog() {
       </div>
       <footer class="weather-foot">
         <span class="weather-credit">天气数据：Open-Meteo</span>
-        <button class="btn quiet weather-remove" type="button" hidden>移除天气</button>
+        <div class="weather-actions">
+          <button class="btn quiet weather-locate" type="button">使用当前位置</button>
+          <button class="btn quiet weather-remove" type="button" hidden>移除天气</button>
+        </div>
       </footer>
     </div>`;
 
@@ -603,6 +679,7 @@ function openWeatherDialog() {
   const currentEl = dialog.querySelector(".weather-current");
   const input = dialog.querySelector(".weather-search input");
   const resultsEl = dialog.querySelector(".weather-results");
+  const locateBtn = dialog.querySelector(".weather-locate");
   const removeBtn = dialog.querySelector(".weather-remove");
   let searchSeq = 0;
   let debounce = 0;
@@ -638,6 +715,7 @@ function openWeatherDialog() {
     removeBtn.hidden = false;
     removeBtn.addEventListener("click", async () => {
       config.weather = null;
+      config.weatherAuto = false;
       weatherCache = null;
       weatherLoading = false;
       weatherError = false;
@@ -647,6 +725,14 @@ function openWeatherDialog() {
       renderWeather();
     });
   }
+
+  locateBtn.addEventListener("click", async () => {
+    if (weatherLocating) return;
+    const located = await locateWeather({ dialog });
+    if (!located && dialog.isConnected) {
+      renderStatus("无法获取位置，请检查浏览器定位权限，或手动搜索城市。");
+    }
+  });
 
   function renderStatus(message) {
     resultsEl.replaceChildren();
@@ -685,11 +771,12 @@ function openWeatherDialog() {
             longitude: Number(result.longitude),
           };
           if (!Number.isFinite(config.weather.latitude) || !Number.isFinite(config.weather.longitude)) return;
+          config.weatherAuto = false;
           weatherCache = null;
           weatherError = false;
           await saveConfig();
           dialog.close();
-          refreshWeather(true);
+          refreshWeather();
         });
         resultsEl.append(button);
       }
@@ -1051,7 +1138,7 @@ async function refreshAll() {
   refreshBtn.disabled = true;
   refreshBtn.classList.add("is-busy");
   const jobs = config.columns.map((column) => refreshColumn(column, { force: true }));
-  if (config.weather) jobs.push(refreshWeather(true));
+  if (config.weather) jobs.push(refreshWeather());
   await Promise.allSettled(jobs);
   renderUpdated();
   refreshBtn.classList.remove("is-busy");

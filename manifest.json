@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Folio — 每日阅读",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "一份为你排版的每日阅读新标签页。多栏目 RSS、画报网格、离线缓存，安静而好看。",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "geolocation"
   ],
   "host_permissions": [
     "https://*/*",
