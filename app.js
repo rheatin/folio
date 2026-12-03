@@ -16,7 +16,16 @@ const CACHE_PREFIX = "folio:cache:";
 const MAX_LIST = 34;
 const MAX_GALLERY = 24;
 const WEATHER_KEY = "folio:weather";
+const LICENSE_STORE_KEY = "folio:license";
 const CHECK_MIN_AGE = 5 * 60_000;
+const FREE_COLUMNS = 3;
+
+const PRO = {
+  testMode: true,
+  price: "$0.99",
+  apiBase: "https://test.dodopayments.com",
+  checkoutUrl: "https://test.checkout.dodopayments.com/buy/pdt_0NtILWo3eB4nd5mz3sCXd",
+};
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;
@@ -36,6 +45,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 6.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
   plus:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  pro:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="8" cy="12" r="3.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M11.2 12H20m-3 0v3m2-3v2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   search:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   edit:
@@ -75,6 +86,7 @@ const ICONS = {
 const board = document.querySelector("#board");
 const refreshBtn = document.querySelector("#refresh");
 const themeBtn = document.querySelector("#theme");
+const proBtn = document.querySelector("#pro");
 const addTopBtn = document.querySelector("#add-top");
 const dateEl = document.querySelector("#date");
 const weekdayEl = document.querySelector("#weekday");
@@ -99,6 +111,7 @@ let weatherCache = null;
 let weatherLoading = false;
 let weatherError = false;
 let weatherLocating = false;
+let license = { key: "", instanceId: "", status: "free", checkedAt: 0 };
 
 const el = (tag, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -311,7 +324,9 @@ async function boot() {
   const cachedWeather = all[WEATHER_KEY];
   if (cachedWeather && Number.isFinite(cachedWeather.temperature)) weatherCache = cachedWeather;
 
+  await loadLicense();
   bindChrome();
+  applyLicenseUI();
   applyTheme();
   renderClock();
   setInterval(renderClock, 30_000);
@@ -323,14 +338,23 @@ async function boot() {
     refreshWeather();
   }
   checkForUpdates();
+  if (license.key) validateLicense();
 }
 
 function bindChrome() {
   refreshBtn.replaceChildren(iconEl("refresh"), el("span", "refresh-new", "有新内容"));
   refreshBtn.addEventListener("click", refreshAll);
   themeBtn.addEventListener("click", toggleTheme);
+  proBtn.replaceChildren(iconEl("pro"));
+  proBtn.addEventListener("click", () => openLicenseDialog());
   addTopBtn.replaceChildren(iconEl("plus"));
-  addTopBtn.addEventListener("click", () => openEditor());
+  addTopBtn.addEventListener("click", () => {
+    if (!isPro() && config.columns.length >= FREE_COLUMNS) {
+      openLicenseDialog("columns");
+      return;
+    }
+    openEditor();
+  });
   weatherBtn.addEventListener("click", openWeatherDialog);
   // Windows reports Shift+wheel on deltaX; use either axis and capture before card bodies see it.
   window.addEventListener(
@@ -651,6 +675,230 @@ async function refreshWeather() {
     weatherLoading = false;
     renderWeather();
   }
+}
+
+function isPro() {
+  return license.status === "active";
+}
+
+async function loadLicense() {
+  if (!localStore) return;
+  try {
+    const data = await localStore.get(LICENSE_STORE_KEY);
+    const saved = data?.[LICENSE_STORE_KEY];
+    if (saved && typeof saved === "object" && typeof saved.key === "string") {
+      license = {
+        key: saved.key.trim(),
+        instanceId: String(saved.instanceId || ""),
+        status: saved.status === "active" ? "active" : "free",
+        checkedAt: Number(saved.checkedAt) || 0,
+      };
+    }
+  } catch (error) {
+    console.warn("Folio: could not read license", error);
+  }
+}
+
+async function persistLicense() {
+  try {
+    await writeLocal({ [LICENSE_STORE_KEY]: license });
+  } catch (error) {
+    console.warn("Folio: could not save license", error);
+  }
+}
+
+function applyLicenseUI() {
+  if (!proBtn) return;
+  const active = isPro();
+  proBtn.classList.toggle("is-pro", active);
+  proBtn.title = active ? "Folio Pro 已激活" : `升级 Folio Pro — ${PRO.price}`;
+  proBtn.setAttribute("aria-label", proBtn.title);
+}
+
+async function licenseRequest(path, body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(`${PRO.apiBase}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message =
+        data?.error?.message ||
+        data?.message ||
+        (typeof data?.error === "string" ? data.error : `Dodo HTTP ${response.status}`);
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function validateLicense() {
+  if (!license.key) return false;
+  try {
+    const data = await licenseRequest("/licenses/validate", { license_key: license.key });
+    if (data?.valid) {
+      license.status = "active";
+      license.checkedAt = Date.now();
+    } else {
+      license.status = "free";
+    }
+    await persistLicense();
+    applyLicenseUI();
+    return isPro();
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500) {
+      license.status = "free";
+      await persistLicense();
+      applyLicenseUI();
+    }
+    return isPro();
+  }
+}
+
+async function activateLicense(rawKey) {
+  const key = String(rawKey || "").trim();
+  if (!key) throw new Error("请输入 License key。");
+  if (license.key === key && license.status === "active" && (await validateLicense())) {
+    return license;
+  }
+  const data = await licenseRequest("/licenses/activate", {
+    license_key: key,
+    name: "Folio on Chrome",
+  });
+  license = {
+    key,
+    instanceId: String(data.id || ""),
+    status: "active",
+    checkedAt: Date.now(),
+  };
+  await persistLicense();
+  applyLicenseUI();
+  return license;
+}
+
+function openLicenseDialog(reason = "") {
+  if (activeDialog) return;
+  const active = isPro();
+  const reasonText =
+    reason === "columns"
+      ? `免费版最多 ${FREE_COLUMNS} 个栏目。Pro 解锁无限栏目。`
+      : reason === "gallery"
+        ? "画报版式是 Pro 功能。"
+        : "";
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "license-dialog";
+  dialog.setAttribute("aria-label", "Folio Pro");
+  dialog.innerHTML = `
+    <div class="license-shell">
+      <header class="license-head">
+        <div>
+          <p class="eyebrow">Folio Pro</p>
+          <h2>让阅读再完整一点</h2>
+        </div>
+        <button class="icon-btn license-close" type="button" aria-label="关闭"></button>
+      </header>
+      <div class="license-body">
+        <div class="license-price">
+          <strong>${PRO.price}</strong>
+          <span>一次性买断 · 无订阅</span>
+        </div>
+        ${reasonText ? `<p class="license-reason">${reasonText}</p>` : ""}
+        <ul class="license-features">
+          <li>无限栏目，不再受 3 栏限制</li>
+          <li>画报版式，适合图片型来源</li>
+        </ul>
+        <button class="btn primary license-buy" type="button">购买 Pro</button>
+        ${PRO.testMode ? '<p class="license-test">Test mode：测试支付不会真实扣款</p>' : ""}
+        <div class="license-redeem" ${active ? "hidden" : ""}>
+          <div class="license-divider"><span>已购买？输入 License key</span></div>
+          <label class="field license-field">
+            <span class="field-label">License key</span>
+            <input class="license-key" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴 Dodo 邮件中的 License key">
+          </label>
+          <button class="btn primary license-activate" type="button">激活 Pro</button>
+        </div>
+        <p class="license-status" role="status"></p>
+        <p class="license-note">License 由 Dodo Payments 提供；Folio 只保存激活状态，不保存支付信息。</p>
+      </div>
+    </div>`;
+
+  document.body.append(dialog);
+  activeDialog = dialog;
+  dialog.showModal();
+
+  const closeBtn = dialog.querySelector(".license-close");
+  const buyBtn = dialog.querySelector(".license-buy");
+  const redeem = dialog.querySelector(".license-redeem");
+  const input = dialog.querySelector(".license-key");
+  const activateBtn = dialog.querySelector(".license-activate");
+  const status = dialog.querySelector(".license-status");
+  const reasonEl = dialog.querySelector(".license-reason");
+
+  closeBtn.append(iconEl("close"));
+  const close = () => dialog.close();
+  closeBtn.addEventListener("click", close);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => {
+    if (activeDialog === dialog) activeDialog = null;
+    dialog.remove();
+  });
+
+  const setStatus = (message, tone = "") => {
+    status.textContent = message;
+    if (tone) status.dataset.tone = tone;
+    else delete status.dataset.tone;
+  };
+
+  if (active) {
+    setStatus("已激活 · Pro 功能已解锁");
+    if (reasonEl) reasonEl.hidden = true;
+    buyBtn.hidden = true;
+    input.disabled = true;
+  }
+
+  buyBtn.addEventListener("click", () => {
+    window.open(PRO.checkoutUrl, "_blank", "noopener,noreferrer");
+  });
+
+  activateBtn.addEventListener("click", async () => {
+    if (!input.value.trim()) {
+      setStatus("请输入 License key。", "error");
+      input.focus();
+      return;
+    }
+    activateBtn.disabled = true;
+    activateBtn.textContent = "正在激活…";
+    setStatus("正在连接 Dodo Payments…");
+    try {
+      await activateLicense(input.value);
+      setStatus("已激活 · Pro 功能已解锁", "ok");
+      if (reasonEl) reasonEl.hidden = true;
+      buyBtn.hidden = true;
+      redeem.hidden = true;
+      applyLicenseUI();
+    } catch (error) {
+      setStatus(error?.message || "激活失败，请检查 License key。", "error");
+    } finally {
+      activateBtn.disabled = false;
+      activateBtn.textContent = "激活 Pro";
+    }
+  });
+
+  requestAnimationFrame(() => {
+    if (!active) input.focus();
+  });
 }
 
 function openWeatherDialog() {
@@ -1468,13 +1716,22 @@ function openEditor(existing = null) {
   dialog.querySelector(".search-icon").append(iconEl("search"));
   titleInput.value = existing?.title || "";
 
+  if (!isPro()) {
+    const gallery = dialog.querySelector('input[name="editor-view"][value="gallery"]')?.closest(".layout-option");
+    if (gallery) gallery.append(el("span", "pro-tag", "Pro"));
+  }
+
   for (const radio of dialog.querySelectorAll('input[name="editor-view"]')) {
     radio.checked = radio.value === view;
     radio.addEventListener("change", () => {
-      if (radio.checked) {
-        view = radio.value;
-        viewTouched = true;
+      if (!radio.checked) return;
+      if (radio.value === "gallery" && !isPro() && !(isEdit && existing?.view === "gallery")) {
+        syncView();
+        setHint("画报版式是 Pro 功能。点右上角钥匙解锁。", "error");
+        return;
       }
+      view = radio.value;
+      viewTouched = true;
     });
   }
 
@@ -1792,6 +2049,14 @@ function openEditor(existing = null) {
     if (saving) return;
     if (!selected.length) {
       setHint("请至少选择一个来源。", "error");
+      return;
+    }
+    if (!isPro() && view === "gallery" && !(isEdit && existing?.view === "gallery")) {
+      setHint("画报版式是 Pro 功能。点右上角钥匙解锁。", "error");
+      return;
+    }
+    if (!isEdit && !isPro() && config.columns.length >= FREE_COLUMNS) {
+      setHint(`免费版最多 ${FREE_COLUMNS} 个栏目。点右上角钥匙解锁 Pro。`, "error");
       return;
     }
     saving = true;

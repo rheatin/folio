@@ -8,6 +8,7 @@ Folio is a Chrome new tab extension. It does not collect, sell, share, or transm
 
 - Configuration (columns, feed sources, column order, theme, and weather city) in `chrome.storage.sync`, with a local mirror in `chrome.storage.local`.
 - Cached RSS/Atom items and weather data in `chrome.storage.local` on the current device.
+- Folio Pro License key, activation ID, and validation status in `chrome.storage.local` on the current device.
 - If you allow automatic weather location, coordinates are rounded to two decimal places before being stored or sent to weather/reverse-geocoding services.
 
 ## Network requests
@@ -19,6 +20,7 @@ Requests are made directly from the extension page:
 - When automatic location is used, BigDataCloud's reverse-geocoding client converts rounded coordinates into a city name.
 - Source icons use Google's public favicon service.
 - Feed discovery uses Feedly's public search API only when the user searches for a source.
+- Pro License activation and validation use Dodo Payments' public License API. Checkout is hosted by Dodo Payments; Dodo receives the customer's email and payment details under its own privacy policy. Folio never receives card details.
 
 These third-party services receive normal request data such as an IP address, rounded coordinates, and query parameters, under their own privacy policies. Location is not sent to the developer.
 
@@ -30,9 +32,9 @@ You can export or import the configuration as a JSON file from the editor. That 
 
 ## Permissions
 
-- `storage`: save configuration and cache.
+- `storage`: save configuration, cache, and the local Pro License state.
 - `geolocation`: optional automatic weather location on first use or when the user clicks "使用当前位置".
-- Host permissions: fetch RSS/Atom feeds, weather data, reverse-geocoding, and source icons from arbitrary sites.
+- Host permissions: fetch RSS/Atom feeds, weather data, reverse-geocoding, source icons, and Dodo Payments License endpoints.
 
 ## Contact
 
