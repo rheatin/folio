@@ -83,9 +83,6 @@ const weatherBtn = document.querySelector("#weather");
 const weatherSep = document.querySelector("#weather-sep");
 const updatedEl = document.querySelector("#updated");
 const updatedSep = document.querySelector("#updated-sep");
-const freshBar = document.querySelector("#fresh");
-const freshRefreshBtn = document.querySelector("#fresh-refresh");
-const freshDismissBtn = document.querySelector("#fresh-dismiss");
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
@@ -98,7 +95,6 @@ let activeMenu = null;
 let activeDialog = null;
 let checkToken = 0;
 let checkingAll = false;
-let freshDismissed = false;
 let weatherCache = null;
 let weatherLoading = false;
 let weatherError = false;
@@ -330,11 +326,9 @@ async function boot() {
 }
 
 function bindChrome() {
-  refreshBtn.replaceChildren(iconEl("refresh"));
+  refreshBtn.replaceChildren(iconEl("refresh"), el("span", "refresh-new", "有新内容"));
   refreshBtn.addEventListener("click", refreshAll);
   themeBtn.addEventListener("click", toggleTheme);
-  freshRefreshBtn.addEventListener("click", applyPending);
-  freshDismissBtn.addEventListener("click", dismissFresh);
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
@@ -1189,21 +1183,19 @@ async function checkForUpdates() {
   if (token !== checkToken) return;
   checkingAll = false;
   renderUpdated();
-  if (pendingCache.size && !freshDismissed) showFresh();
+  if (pendingCache.size) showFresh();
 }
 
 function showFresh() {
-  if (freshDismissed) return;
-  freshBar.hidden = false;
+  refreshBtn.classList.add("has-new");
+  refreshBtn.title = "有新内容，点击刷新全部栏目与天气";
+  refreshBtn.setAttribute("aria-label", refreshBtn.title);
 }
 
 function hideFresh() {
-  freshBar.hidden = true;
-}
-
-function dismissFresh() {
-  freshDismissed = true;
-  hideFresh();
+  refreshBtn.classList.remove("has-new");
+  refreshBtn.title = "刷新全部栏目与天气";
+  refreshBtn.setAttribute("aria-label", refreshBtn.title);
 }
 
 async function applyPending() {
@@ -1247,9 +1239,12 @@ async function refreshColumn(column, { force = false } = {}) {
 
 async function refreshAll() {
   if (!config.columns.length) return;
+  if (pendingCache.size) {
+    await applyPending();
+    return;
+  }
   checkToken += 1;
   checkingAll = false;
-  pendingCache.clear();
   hideFresh();
   refreshBtn.disabled = true;
   refreshBtn.classList.add("is-busy");
@@ -1425,7 +1420,7 @@ function openEditor(existing = null) {
             <span class="selected-count">0</span>
           </div>
           <div class="selected-sources"></div>
-          <p class="editor-note">打开新标签页会保留上次缓存；发现新内容时顶部会提示，由你决定何时刷新。内容只缓存在本地。</p>
+          <p class="editor-note">打开新标签页会保留上次缓存；发现新内容时右上角刷新按钮会提示，由你决定何时刷新。内容只缓存在本地。</p>
           <div class="editor-data">
             <button class="data-link export-config" type="button">导出配置</button>
             <button class="data-link import-config" type="button">导入配置</button>
@@ -1532,7 +1527,6 @@ function openEditor(existing = null) {
       checkingAll = false;
       pendingCache.clear();
       hideFresh();
-      freshDismissed = false;
       next.updatedAt = Date.now();
       config = next;
       weatherCache = null;
