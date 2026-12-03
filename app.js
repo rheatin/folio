@@ -332,14 +332,18 @@ function bindChrome() {
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
-  board.addEventListener(
+  // Windows reports Shift+wheel on deltaX; use either axis and capture before card bodies see it.
+  window.addEventListener(
     "wheel",
     (event) => {
-      if (board.scrollWidth <= board.clientWidth || !event.shiftKey) return;
+      if (!event.shiftKey || activeDialog) return;
+      if (board.scrollWidth <= board.clientWidth) return;
+      const delta = event.deltaX || event.deltaY;
+      if (!delta) return;
       event.preventDefault();
-      board.scrollLeft += event.deltaY;
+      board.scrollLeft += delta;
     },
-    { passive: false }
+    { passive: false, capture: true }
   );
 
   window

@@ -51,7 +51,7 @@
   --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC",
     "Noto Sans CJK SC", sans-serif;
 
-  --pad: clamp(14px, 1.3vw, 26px);
+  --pad: clamp(20px, 1.6vw, 28px);
   --radius: 22px;
 }
 
@@ -376,12 +376,24 @@ a {
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 0 var(--pad) 26px;
+  padding: 0 0 26px var(--pad);
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-snap-type: x proximity;
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
+}
+
+/* Reliable right gutter at the end of horizontal scroll. */
+.board::after {
+  content: "";
+  flex: 0 0 calc(var(--pad) - 12px);
+  align-self: stretch;
+  pointer-events: none;
+}
+
+body.is-empty /* Reliable right gutter at the end of horizontal scroll. */
+.board::after {
+  display: none;
 }
 
 .board::-webkit-scrollbar {
@@ -409,7 +421,6 @@ a {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  scroll-snap-align: start;
 }
 
 .card.is-entering {
@@ -507,6 +518,7 @@ a {
   flex: 1;
   min-height: 0;
   padding: 8px 12px 22px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -2035,7 +2047,12 @@ body.is-empty #add-top {
     flex-direction: column;
     height: auto;
     overflow: visible;
-    padding-bottom: 28px;
+    padding: 0 var(--pad) 28px;
+  }
+
+  /* Reliable right gutter at the end of horizontal scroll. */
+.board::after {
+    display: none;
   }
 
   .card {
