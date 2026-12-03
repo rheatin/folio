@@ -1,8 +1,8 @@
 # Privacy Policy — Folio
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
-Folio is a Chrome new tab extension. It does not collect, sell, share, or transmit personal data to the developer. There are no accounts, analytics, telemetry, or tracking pixels.
+Folio is a Chrome new tab extension. There are no accounts, analytics, telemetry, tracking pixels, or advertising. Folio does not sell user data or share it with the developer's servers. The network requests and local storage described below are required for the extension's reading, weather, and optional Pro features.
 
 ## Data stored
 
@@ -23,6 +23,16 @@ Requests are made directly from the extension page:
 - Pro License activation and validation use Dodo Payments' public License API. Checkout is hosted by Dodo Payments; Dodo receives the customer's email and payment details under its own privacy policy. Folio never receives card details.
 
 These third-party services receive normal request data such as an IP address, rounded coordinates, and query parameters, under their own privacy policies. Location is not sent to the developer.
+
+## Data use
+
+- Feed URLs and feed content are used only to render the reading columns the user configured.
+- Rounded location is used only to select and display weather.
+- License key, activation ID, and validation timestamp are used only to unlock and verify Folio Pro.
+- Dodo Payments receives the email and payment details entered on its checkout page so it can process the purchase and deliver the license. Folio does not receive or store card details.
+- Folio does not use data for advertising, profiling, creditworthiness, or resale.
+
+The use of information received from Google APIs will adhere to the Chrome Web Store User Data Policy, including the Limited Use requirements.
 
 ## Location
 

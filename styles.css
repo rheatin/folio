@@ -2200,6 +2200,12 @@ body.is-empty #add-top {
   line-height: 1.5;
 }
 
+.license-terms {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---------- motion ---------- */
 
 @keyframes spin {

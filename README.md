@@ -44,10 +44,12 @@
 
 - 免费版：最多 3 个栏目；默认的「视觉」画报可保留，新增栏目或把其他栏目切为画报需要 Pro。
 - Pro：`$0.99` 一次性买断，解锁无限栏目和画报版式。已有超过 3 栏的配置不会被截断；新增栏目和切换到画报时才检查 Pro。
+- 后续新增的 Pro 功能免费包含，不需要再次购买。
 - 购买在 Dodo Payments 的 checkout 完成；付款后 Dodo 通过邮件发送 License key。
 - 在右上角钥匙按钮打开 Pro 弹窗，粘贴 License key 激活；扩展只把 key 和激活状态保存在当前设备的 `chrome.storage.local`。
 - Dodo 的公共 License API 负责激活和校验；不需要把 API key 放进扩展。
 - 一个 key 默认允许 3 次激活，适合 Windows + Mac + 备用设备；卸载重装需要重新输入 key。
+- 销售条款与退款政策：[TERMS.md](TERMS.md)。
 - 当前开发构建是 **Dodo Test mode**，不会真实扣款，也不要用这个构建上架。
 
 ### 测试支付
@@ -72,7 +74,7 @@
 - **两台设备必须是同一个扩展 ID**：本地加载（Load unpacked）时，Chrome 用扩展目录路径或 manifest 里的 `key` 生成 ID。本仓库固定了 `key`，两台设备加载同一版本会得到同一个 ID；只登录同一个账号、但加载的是不同路径的旧版，ID 不同，`chrome.storage.sync` 不会共享。
 - **手动迁移**：编辑栏目弹窗里有「导出配置 / 导入配置」；导出的 JSON 只含栏目、来源、主题、天气城市，不含缓存。换 ID 或换设备时可以先导入，再让 Chrome 同步。
 - 如果配置没有同步，先看两台设备 `chrome://extensions` 里的扩展 ID 是否一致，再确认 `chrome://settings/syncSetup` 已开启扩展/设置同步。Chrome 同步不是实时推送，新开标签页会读取最新配置。
-- **发布到 Chrome Web Store**：manifest 里的 `key` 用于固定本地/开发版 ID。首次上架时上传带 `key` 的包，商店会采用同一个 ID，安装版与本地版才能共享同步数据；item 创建后由商店管理密钥，后续商店包应移除 `key`。如果首包不带 `key`，商店会分配另一个 ID，现有配置需要重新导入。
+- **发布到 Chrome Web Store**：完整提交清单见 [store/README.md](store/README.md)。manifest 里的 `key` 只用于本地开发时固定 ID；商店会上传后分配自己的 item ID 和 public key。正确顺序是：首次上传一个**不带 `key`** 的包 → 在 Dashboard 的 Package → View public key 复制商店 public key → 写回本地 manifest 的 `key`，这样本地开发版 ID 才会和商店安装版一致。之后的商店包由商店签名，不要再用开发 key 覆盖商店 ID。
 - **缓存不同步**：RSS 内容与天气缓存只存在当前设备的 `chrome.storage.local`，不会占用同步额度，也不会把阅读记录带到别的设备。
 - 未采用 WebDAV：配置只有几 KB，WebDAV 需要额外保存地址与密码、处理冲突和失败重试；Chrome 账号同步更少配置面。
 - 天气数据来自 [Open-Meteo](https://open-meteo.com/)；自动定位使用浏览器 Geolocation，坐标会先四舍五入到两位小数，城市名来自 BigDataCloud 的反向地理编码。

@@ -26,6 +26,7 @@ const PRO = {
   apiBase: "https://test.dodopayments.com",
   checkoutUrl: "https://test.checkout.dodopayments.com/buy/pdt_0NtILWo3eB4nd5mz3sCXd",
 };
+const TERMS_URL = "https://github.com/rheatin/folio/blob/main/TERMS.md";
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;
@@ -810,12 +811,13 @@ function openLicenseDialog(reason = "") {
       <div class="license-body">
         <div class="license-price">
           <strong>${PRO.price}</strong>
-          <span>一次性买断 · 无订阅</span>
+          <span>一次买断 · 后续 Pro 更新免费</span>
         </div>
         ${reasonText ? `<p class="license-reason">${reasonText}</p>` : ""}
         <ul class="license-features">
           <li>无限栏目，不再受 3 栏限制</li>
           <li>画报版式，适合图片型来源</li>
+          <li>后续新增的 Pro 功能免费包含</li>
         </ul>
         <button class="btn primary license-buy" type="button">购买 Pro</button>
         ${PRO.testMode ? '<p class="license-test">Test mode：测试支付不会真实扣款</p>' : ""}
@@ -828,7 +830,7 @@ function openLicenseDialog(reason = "") {
           <button class="btn primary license-activate" type="button">激活 Pro</button>
         </div>
         <p class="license-status" role="status"></p>
-        <p class="license-note">License 由 Dodo Payments 提供；Folio 只保存激活状态，不保存支付信息。</p>
+        <p class="license-note">License 由 Dodo Payments 提供；Folio 只保存激活状态，不保存支付信息。购买即表示同意<a class="license-terms" href="${TERMS_URL}" target="_blank" rel="noopener noreferrer">销售条款</a>。</p>
       </div>
     </div>`;
 
