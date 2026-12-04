@@ -349,13 +349,7 @@ function bindChrome() {
   proBtn.replaceChildren(iconEl("pro"));
   proBtn.addEventListener("click", () => openLicenseDialog());
   addTopBtn.replaceChildren(iconEl("plus"));
-  addTopBtn.addEventListener("click", () => {
-    if (!isPro() && config.columns.length >= FREE_COLUMNS) {
-      openLicenseDialog("columns");
-      return;
-    }
-    openEditor();
-  });
+  addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
   // Windows reports Shift+wheel on deltaX; use either axis and capture before card bodies see it.
   window.addEventListener(
@@ -680,6 +674,17 @@ async function refreshWeather() {
 
 function isPro() {
   return license.status === "active";
+}
+
+function configLimitMessage(next) {
+  if (isPro()) return "";
+  if (next.columns.length > FREE_COLUMNS) {
+    return `配置有 ${next.columns.length} 个栏目，免费版最多 ${FREE_COLUMNS} 个。请先升级 Pro，或减少栏目后再导入。`;
+  }
+  if (next.columns.filter((column) => column.view === "gallery").length > 1) {
+    return "免费版最多保留 1 个画报栏目。请先升级 Pro，或把多余栏目改为列表后再导入。";
+  }
+  return "";
 }
 
 async function loadLicense() {
@@ -1628,6 +1633,7 @@ function closeMenu() {
 function openEditor(existing = null) {
   if (activeDialog) return;
   const isEdit = Boolean(existing);
+  const atLimit = !isEdit && !isPro() && config.columns.length >= FREE_COLUMNS;
   let selected = existing ? existing.sources.map((source) => ({ ...source })) : [];
   let view = existing?.view === "gallery" ? "gallery" : "list";
   let viewTouched = false;
@@ -1648,6 +1654,7 @@ function openEditor(existing = null) {
         </div>
         <button class="icon-btn editor-close" type="button" aria-label="关闭"></button>
       </header>
+      ${atLimit ? `<div class="editor-limit" role="note"><strong>免费版最多 3 个栏目。</strong>你仍然可以导入或导出配置；新建栏目请点右上角钥匙解锁 Pro。</div>` : ""}
       <div class="editor-body">
         <aside class="editor-settings">
           <label class="field">
@@ -1706,6 +1713,11 @@ function openEditor(existing = null) {
   const closeBtn = dialog.querySelector(".editor-close");
   const cancelBtn = dialog.querySelector(".cancel");
   const saveBtn = dialog.querySelector(".save");
+  if (atLimit) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "免费版最多 3 栏";
+    saveBtn.title = "免费版最多 3 个栏目；升级 Pro 后可新建";
+  }
   const titleInput = dialog.querySelector(".title-input");
   const selectedEl = dialog.querySelector(".selected-sources");
   const countEl = dialog.querySelector(".selected-count");
@@ -1785,6 +1797,11 @@ function openEditor(existing = null) {
       const raw = JSON.parse(await file.text());
       const next = normalizeConfig(raw.config || raw);
       if (!next) throw new Error("invalid config");
+      const limitMessage = configLimitMessage(next);
+      if (limitMessage) {
+        setHint(limitMessage, "error");
+        return;
+      }
       if (!confirm("导入会替换所有栏目和设置，继续？")) return;
       checkToken += 1;
       checkingAll = false;
