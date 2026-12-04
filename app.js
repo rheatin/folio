@@ -411,22 +411,23 @@ function renderBoard({ animate = false } = {}) {
   for (const timer of paintTimers.values()) clearTimeout(timer);
   paintTimers.clear();
   closeMenu();
-  const active = new Set(config.columns.flatMap((column) => column.sources.map((source) => source.url)));
+  const columns = visibleColumns();
+  const active = new Set(columns.flatMap((column) => column.sources.map((source) => source.url)));
   for (const url of pendingCache.keys()) {
     if (!active.has(url)) pendingCache.delete(url);
   }
   if (!pendingCache.size) hideFresh();
   board.replaceChildren();
-  document.body.classList.toggle("is-empty", config.columns.length === 0);
-  refreshBtn.disabled = config.columns.length === 0;
+  document.body.classList.toggle("is-empty", columns.length === 0);
+  refreshBtn.disabled = columns.length === 0;
 
-  if (!config.columns.length) {
+  if (!columns.length) {
     board.append(emptyBoard());
     renderUpdated();
     return;
   }
 
-  config.columns.forEach((column, index) => board.append(cardEl(column, index, animate)));
+  columns.forEach((column, index) => board.append(cardEl(column, index, animate)));
   renderUpdated();
 }
 
@@ -438,7 +439,7 @@ function formatUpdatedTime(timestamp) {
 }
 
 function latestCacheTime() {
-  const urls = new Set(config.columns.flatMap((column) => column.sources.map((source) => source.url)));
+  const urls = new Set(visibleColumns().flatMap((column) => column.sources.map((source) => source.url)));
   let latest = 0;
   for (const url of urls) {
     const at = cache[url]?.at;
@@ -449,7 +450,7 @@ function latestCacheTime() {
 
 function renderUpdated() {
   const latest = latestCacheTime();
-  if (!latest || !config.columns.length) {
+  if (!latest || !visibleColumns().length) {
     updatedEl.hidden = true;
     updatedSep.hidden = true;
     return;
@@ -676,11 +677,12 @@ function isPro() {
   return license.status === "active";
 }
 
+function visibleColumns() {
+  return isPro() ? config.columns : config.columns.slice(0, FREE_COLUMNS);
+}
+
 function configLimitMessage(next) {
   if (isPro()) return "";
-  if (next.columns.length > FREE_COLUMNS) {
-    return `配置有 ${next.columns.length} 个栏目，免费版最多 ${FREE_COLUMNS} 个。请先升级 Pro，或减少栏目后再导入。`;
-  }
   if (next.columns.filter((column) => column.view === "gallery").length > 1) {
     return "免费版最多保留 1 个画报栏目。请先升级 Pro，或把多余栏目改为列表后再导入。";
   }
@@ -749,6 +751,7 @@ async function licenseRequest(path, body) {
 
 async function validateLicense() {
   if (!license.key) return false;
+  const wasPro = isPro();
   try {
     const data = await licenseRequest("/licenses/validate", { license_key: license.key });
     if (data?.valid) {
@@ -759,12 +762,17 @@ async function validateLicense() {
     }
     await persistLicense();
     applyLicenseUI();
+    if (wasPro !== isPro()) {
+      renderBoard({ animate: true });
+      if (isPro()) checkForUpdates();
+    }
     return isPro();
   } catch (error) {
     if (error.status >= 400 && error.status < 500) {
       license.status = "free";
       await persistLicense();
       applyLicenseUI();
+      if (wasPro) renderBoard({ animate: true });
     }
     return isPro();
   }
@@ -776,6 +784,7 @@ async function activateLicense(rawKey) {
   if (license.key === key && license.status === "active" && (await validateLicense())) {
     return license;
   }
+  const wasPro = isPro();
   const data = await licenseRequest("/licenses/activate", {
     license_key: key,
     name: "Folio on Chrome",
@@ -788,6 +797,10 @@ async function activateLicense(rawKey) {
   };
   await persistLicense();
   applyLicenseUI();
+  if (!wasPro) {
+    renderBoard({ animate: true });
+    checkForUpdates();
+  }
   return license;
 }
 
@@ -796,7 +809,7 @@ function openLicenseDialog(reason = "") {
   const active = isPro();
   const reasonText =
     reason === "columns"
-      ? `免费版最多 ${FREE_COLUMNS} 个栏目。Pro 解锁无限栏目。`
+      ? `免费版最多显示 ${FREE_COLUMNS} 个栏目。Pro 解锁全部栏目。`
       : reason === "gallery"
         ? "画报版式是 Pro 功能。"
         : "";
@@ -1411,7 +1424,8 @@ async function checkSource(source, token) {
 }
 
 async function checkForUpdates() {
-  if (!config.columns.length || checkingAll) return;
+  const columns = visibleColumns();
+  if (!columns.length || checkingAll) return;
   const token = ++checkToken;
   checkingAll = true;
   pendingCache.clear();
@@ -1419,7 +1433,7 @@ async function checkForUpdates() {
   const checked = new Set();
   const jobs = [];
 
-  for (const column of config.columns) {
+  for (const column of columns) {
     for (const source of column.sources) {
       if (!cache[source.url]) {
         jobs.push(
@@ -1461,7 +1475,8 @@ async function applyPending() {
   if (!pendingCache.size) return;
   checkToken += 1;
   checkingAll = false;
-  const active = new Set(config.columns.flatMap((column) => column.sources.map((source) => source.url)));
+  const columns = visibleColumns();
+  const active = new Set(columns.flatMap((column) => column.sources.map((source) => source.url)));
   const applied = new Set();
   for (const [url, entry] of pendingCache) {
     if (!active.has(url)) continue;
@@ -1474,7 +1489,7 @@ async function applyPending() {
   if (applied.size) {
     await Promise.allSettled([...applied].map((url) => saveCache(url, cache[url])));
   }
-  for (const column of config.columns) {
+  for (const column of columns) {
     if (column.sources.some((source) => applied.has(source.url))) queuePaint(column);
   }
   renderUpdated();
@@ -1497,7 +1512,8 @@ async function refreshColumn(column, { force = false } = {}) {
 }
 
 async function refreshAll() {
-  if (!config.columns.length) return;
+  const columns = visibleColumns();
+  if (!columns.length) return;
   if (pendingCache.size) {
     await applyPending();
     return;
@@ -1507,7 +1523,7 @@ async function refreshAll() {
   hideFresh();
   refreshBtn.disabled = true;
   refreshBtn.classList.add("is-busy");
-  const jobs = config.columns.map((column) => refreshColumn(column, { force: true }));
+  const jobs = columns.map((column) => refreshColumn(column, { force: true }));
   if (config.weather) jobs.push(refreshWeather());
   await Promise.allSettled(jobs);
   renderUpdated();
@@ -1516,13 +1532,13 @@ async function refreshAll() {
 }
 
 function queuePaint(column) {
-  if (!config.columns.some((item) => item.id === column.id)) return;
+  if (!visibleColumns().some((item) => item.id === column.id)) return;
   clearTimeout(paintTimers.get(column.id));
   paintTimers.set(
     column.id,
     setTimeout(() => {
       paintTimers.delete(column.id);
-      const index = config.columns.findIndex((item) => item.id === column.id);
+      const index = visibleColumns().findIndex((item) => item.id === column.id);
       if (index < 0) return;
       const old = board.querySelector(`[data-col="${CSS.escape(column.id)}"]`);
       if (!old) return;
@@ -1634,6 +1650,7 @@ function openEditor(existing = null) {
   if (activeDialog) return;
   const isEdit = Boolean(existing);
   const atLimit = !isEdit && !isPro() && config.columns.length >= FREE_COLUMNS;
+  const hiddenCount = Math.max(0, config.columns.length - FREE_COLUMNS);
   let selected = existing ? existing.sources.map((source) => ({ ...source })) : [];
   let view = existing?.view === "gallery" ? "gallery" : "list";
   let viewTouched = false;
@@ -1654,7 +1671,7 @@ function openEditor(existing = null) {
         </div>
         <button class="icon-btn editor-close" type="button" aria-label="关闭"></button>
       </header>
-      ${atLimit ? `<div class="editor-limit" role="note"><strong>免费版最多 3 个栏目。</strong>你仍然可以导入或导出配置；新建栏目请点右上角钥匙解锁 Pro。</div>` : ""}
+      ${atLimit ? `<div class="editor-limit" role="note"><strong>免费版最多显示 3 个栏目。</strong>${hiddenCount ? `当前配置另有 ${hiddenCount} 栏未显示。` : ""}你仍然可以导入或导出配置；新建栏目请点右上角钥匙解锁 Pro。</div>` : ""}
       <div class="editor-body">
         <aside class="editor-settings">
           <label class="field">

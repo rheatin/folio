@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Folio — 每日阅读",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtZsh9dN6LSNAO7uzdLZ6CjLJq4tX0b/F5nZfhkKLqi2JjWtrozx0ZrJEWSsY8EFQrbML5cViav7BXkzUAmG7n7/5ZNBGC1/5GzlChMiD+lIdmbGgszbAwn8/voDoJc4eEdSG9szrhzTbDRo0NZ5tH7P74CDFKwx+SWvCHZTd8JNO3xAMQKnnm73bsHfXJpBfRc11xP3kLh/mTmCbgIv3UAZRL8+73w4JU9l0bRbiPfB0yNK3t2EvJVpvDmKtmWk428JAVUYgrf2BYUXuWz5syinRztZUxNs6liHAtK/erDEhbguYwz8WdiCrqqVjIOPpiSlS4bGNbAfJIc7YAjivfwIDAQAB",
   "description": "一份为你排版的每日阅读新标签页。多栏目 RSS、画报网格、离线缓存，安静而好看。",
   "chrome_url_overrides": {
