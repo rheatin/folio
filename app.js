@@ -25,7 +25,7 @@ const PRO = {
   apiBase: "https://live.dodopayments.com",
 };
 const LICENSE_CONTACT = "charone.in@gmail.com";
-const TERMS_URL = "https://github.com/rheatin/folio/blob/main/TERMS.md";
+const TERMS_URL = "https://arvel.bond/terms.html";
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;

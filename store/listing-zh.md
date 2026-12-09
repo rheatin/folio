@@ -33,10 +33,10 @@ Folio 把每次打开新标签页，变成一份为你排版的每日阅读。
 想要 License key，发邮件到 charone.in@gmail.com 说明称呼即可，会回复一个由 Dodo Payments 生成的专属 key。key 永不过期、可激活 3 次，激活时向 Dodo 校验，在扩展右上角钥匙按钮中输入即可。
 
 使用条款：
-https://github.com/rheatin/folio/blob/main/TERMS.md
+https://arvel.bond/terms.html
 
 隐私政策：
-https://github.com/rheatin/folio/blob/main/PRIVACY.md
+https://arvel.bond/privacy.html
 
 支持与问题反馈：
 https://github.com/rheatin/folio/issues
@@ -51,7 +51,7 @@ Chinese (Simplified)
 
 ## Homepage
 
-https://github.com/rheatin/folio
+https://arvel.bond
 
 ## Support
 
@@ -59,8 +59,8 @@ https://github.com/rheatin/folio/issues
 
 ## Privacy policy
 
-https://github.com/rheatin/folio/blob/main/PRIVACY.md
+https://arvel.bond/privacy.html
 
 ## Terms of sale
 
-https://github.com/rheatin/folio/blob/main/TERMS.md
+https://arvel.bond/terms.html

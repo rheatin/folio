@@ -33,10 +33,10 @@ The free version shows up to 3 columns; if your configuration has more, the data
 Want a license key? Email charone.in@gmail.com with the name you would like and you will get a personal key issued through Dodo Payments. Keys never expire, allow 3 activations, and are checked with Dodo when you activate — just paste one into the key button at the top right.
 
 Terms of use:
-https://github.com/rheatin/folio/blob/main/TERMS.md
+https://arvel.bond/terms.html
 
 Privacy policy:
-https://github.com/rheatin/folio/blob/main/PRIVACY.md
+https://arvel.bond/privacy.html
 
 Support and feedback:
 https://github.com/rheatin/folio/issues
@@ -51,7 +51,7 @@ English (United States)
 
 ## Homepage
 
-https://github.com/rheatin/folio
+https://arvel.bond
 
 ## Support
 
@@ -59,8 +59,8 @@ https://github.com/rheatin/folio/issues
 
 ## Privacy policy
 
-https://github.com/rheatin/folio/blob/main/PRIVACY.md
+https://arvel.bond/privacy.html
 
 ## Terms of sale
 
-https://github.com/rheatin/folio/blob/main/TERMS.md
+https://arvel.bond/terms.html

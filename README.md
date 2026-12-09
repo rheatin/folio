@@ -1,5 +1,7 @@
 # Folio — 每日阅读
 
+官网与产品页：<https://arvel.bond>
+
 一个自用的 Chrome 新标签页扩展（Chrome 123+）：把喜欢的 RSS / Atom 来源排成一份安静、可读的每日版面。
 
 > 界面语言跟随浏览器：默认英文，浏览器语言以 `zh` 开头时显示中文。文案在 `i18n.js`，Chrome 商店的扩展名与描述在 `_locales/`。

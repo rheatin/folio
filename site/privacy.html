@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Privacy Policy — Folio</title>
+  <meta name="description" content="Privacy Policy for Folio, a Chrome new tab extension.">
+  <link rel="icon" href="assets/promo.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-head">
+    <a class="brand" href="/">Folio<span class="brand-dot"></span></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#pricing">Pricing</a>
+      <a href="index.html#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main>
+    <article class="doc">
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: 9 December 2026</p>
+
+      <p>Folio is a Chrome new tab extension. There are no accounts, analytics, telemetry, tracking pixels, or advertising. Folio does not sell user data or share it with the developer's servers. The network requests and local storage described below are required for the extension's reading, weather, and optional Pro features.</p>
+
+      <h2>Data stored</h2>
+      <ul>
+        <li>Configuration (columns, feed sources, column order, theme, and weather city) in <code>chrome.storage.sync</code>, with a local mirror in <code>chrome.storage.local</code>.</li>
+        <li>Cached RSS/Atom items and weather data in <code>chrome.storage.local</code> on the current device.</li>
+        <li>Folio Pro license key, activation ID, and verification status in <code>chrome.storage.local</code> on the current device.</li>
+        <li>If you allow automatic weather location, coordinates are rounded to two decimal places before being stored or sent to weather/reverse-geocoding services.</li>
+      </ul>
+
+      <h2>Network requests</h2>
+      <p>Requests are made directly from the extension page:</p>
+      <ul>
+        <li>RSS/Atom feeds are fetched from the publisher URLs configured by the user. Cached feeds older than five minutes may be checked in the background for new items.</li>
+        <li>Weather city search and forecast data use <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>.</li>
+        <li>When automatic location is used, BigDataCloud's reverse-geocoding client converts rounded coordinates into a city name.</li>
+        <li>Source icons use Google's public favicon service.</li>
+        <li>Feed discovery uses Feedly's public search API only when the user searches for a source.</li>
+        <li>Pro license keys are activated and validated with Dodo Payments' public License API. The extension sends the license key and a fixed instance name; no other data is included.</li>
+      </ul>
+      <p>These third-party services receive normal request data such as an IP address, rounded coordinates, and query parameters, under their own privacy policies. Location is not sent to the developer.</p>
+
+      <h2>Data use</h2>
+      <ul>
+        <li>Feed URLs and feed content are used only to render the reading columns the user configured.</li>
+        <li>Rounded location is used only to select and display weather.</li>
+        <li>License key, activation ID, and verification timestamp are used only to unlock and verify Folio Pro.</li>
+        <li>Folio does not use data for advertising, profiling, creditworthiness, or resale.</li>
+      </ul>
+      <p>The use of information received from Google APIs will adhere to the Chrome Web Store User Data Policy, including the Limited Use requirements.</p>
+
+      <h2>Location</h2>
+      <p>Geolocation is optional. The extension asks for it only to choose a weather city automatically on first use, or when you explicitly click "Use current location". You can deny it and search for a city manually. The resulting city and rounded coordinates are stored in your synced configuration so weather can load on other devices; they are never sent to the developer.</p>
+      <p>You can export or import the configuration as a JSON file from the editor. That file is read locally by the extension and is never uploaded to the developer.</p>
+
+      <h2>Permissions</h2>
+      <ul>
+        <li><code>storage</code>: save configuration, cache, and the local Pro license state.</li>
+        <li><code>geolocation</code>: optional automatic weather location on first use or when the user clicks "Use current location".</li>
+        <li>Host permissions: the built-in feed hosts plus the weather, geocoding, favicon, and feed-search endpoints. Additional sites are requested at runtime only when you add a custom feed, and you can decline.</li>
+      </ul>
+
+      <h2>License requests</h2>
+      <p>License keys are issued through Dodo Payments and sent by email on request. Sending a request reveals your email address to the developer; nothing else is collected. Requests are used only to reply with a key.</p>
+
+      <h2>Contact</h2>
+      <p><a href="mailto:charone.in@gmail.com">charone.in@gmail.com</a> or <a href="https://github.com/rheatin/folio/issues" rel="noopener">github.com/rheatin/folio/issues</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-foot">
+    <div class="foot-brand">
+      <span class="brand">Folio<span class="brand-dot"></span></span>
+      <p>A quiet daily reading new tab.</p>
+    </div>
+    <nav aria-label="Legal and contact">
+      <a href="terms.html">Terms of Service</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="refund.html">Refunds &amp; Cancellation</a>
+      <a href="mailto:charone.in@gmail.com">Contact</a>
+    </nav>
+    <p class="fine">© 2026 rheatin. Folio is not affiliated with Google.</p>
+  </footer>
+</body>
+</html>

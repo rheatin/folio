@@ -99,11 +99,11 @@ Certify all applicable statements:
 
 Privacy policy URL:
 
-`https://github.com/rheatin/folio/blob/main/PRIVACY.md`
+`https://arvel.bond/privacy.html`
 
 Terms of sale URL:
 
-`https://github.com/rheatin/folio/blob/main/TERMS.md`
+`https://arvel.bond/terms.html`
 
 ## Distribution
 
