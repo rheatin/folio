@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,12 +11,12 @@
 <body>
   <div class="page">
     <header class="topbar">
-      <div class="brand" aria-label="Folio 每日阅读">
+      <div class="brand" aria-label="Folio Daily">
         <span class="brand-word">Folio</span>
         <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-sub">每日阅读</span>
+        <span class="brand-sub" id="brand-sub">Daily</span>
       </div>
-      <div class="dateline" aria-label="天气、日期与更新时间">
+      <div class="dateline" aria-label="Weather, date and update time">
         <button id="weather" class="weather" type="button" hidden></button>
         <span id="weather-sep" class="sep" aria-hidden="true" hidden>·</span>
         <span id="date"></span>
@@ -28,14 +28,15 @@
         <span id="updated" class="updated" hidden></span>
       </div>
       <div class="tools">
-        <button id="refresh" class="icon-btn" type="button" title="刷新全部栏目与天气" aria-label="刷新全部栏目与天气"></button>
-        <button id="theme" class="icon-btn" type="button" title="切换深浅色" aria-label="切换深浅色"></button>
-        <button id="pro" class="icon-btn pro-btn" type="button" title="升级 Folio Pro" aria-label="升级 Folio Pro"></button>
-        <button id="add-top" class="icon-btn add-top" type="button" title="新建栏目" aria-label="新建栏目"></button>
+        <button id="undo" class="icon-btn undo-btn" type="button" hidden></button>
+        <button id="refresh" class="icon-btn" type="button"></button>
+        <button id="theme" class="icon-btn" type="button"></button>
+        <button id="pro" class="icon-btn pro-btn" type="button"></button>
+        <button id="add-top" class="icon-btn add-top" type="button"></button>
       </div>
     </header>
 
-    <main id="board" class="board" aria-label="阅读栏目"></main>
+    <main id="board" class="board"></main>
 
   </div>
 </body>

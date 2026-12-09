@@ -2,6 +2,8 @@
 
 一个自用的 Chrome 新标签页扩展（Chrome 123+）：把喜欢的 RSS / Atom 来源排成一份安静、可读的每日版面。
 
+> 界面语言跟随浏览器：默认英文，浏览器语言以 `zh` 开头时显示中文。文案在 `i18n.js`，Chrome 商店的扩展名与描述在 `_locales/`。
+
 ![Folio 新标签页](store/screenshot-1.png)
 
 ## 安装
@@ -37,37 +39,26 @@
 - 天气优先使用本地缓存，只有手动刷新全部时才更新；首次没有天气缓存时才请求。
 - 跟随系统的深浅色主题，可手动切换。
 - 天气：首次使用自动请求定位（可拒绝），也可手动搜索城市；顶部直接显示天气状态、城市与温度，Open-Meteo 提供高低温。
-- 所有请求都在本地扩展页发起，无自有服务端、无统计、无 Folio 账号；天气、反向地理编码与来源搜索分别使用 Open-Meteo、BigDataCloud、Feedly 的公开接口。Pro License 的激活/校验由 Dodo Payments 处理。
+- 所有请求都在本地扩展页发起，无自有服务端、无统计、无 Folio 账号；天气、反向地理编码与来源搜索分别使用 Open-Meteo、BigDataCloud、Feedly 的公开接口。Pro License 激活时向 Dodo Payments 校验，不经过自有服务端。
 - 来源图标通过 Google 的公开 favicon 服务加载；抓取不到时回退为字母标记。
 
 ## Folio Pro / License
 
 - 免费版最多显示 3 个栏目。配置中超过 3 栏时只显示前 3 栏，数据保留；默认的「视觉」画报可保留；新增栏目或把其他栏目切为画报需要 Pro。
 - 免费版导入配置允许超过 3 栏，但只显示前 3 栏；超过 1 个画报栏目会拒绝导入并保留当前配置。
-- Pro：`$0.99` 一次性买断，解锁无限栏目和画报版式。已有超过 3 栏的配置不会被截断；新增栏目和切换到画报时才检查 Pro。
-- 后续新增的 Pro 功能免费包含，不需要再次购买。
-- 购买在 Dodo Payments 的 checkout 完成；付款后 Dodo 通过邮件发送 License key。
-- 在右上角钥匙按钮打开 Pro 弹窗，粘贴 License key 激活；扩展只把 key 和激活状态保存在当前设备的 `chrome.storage.local`。
-- Dodo 的公共 License API 负责激活和校验；不需要把 API key 放进扩展。
-- 一个 key 默认允许 3 次激活，适合 Windows + Mac + 备用设备；卸载重装需要重新输入 key。
-- 销售条款与退款政策：[TERMS.md](TERMS.md)。
-- 当前开发构建是 **Dodo Test mode**，不会真实扣款，也不要用这个构建上架。
+- Pro：免费发放，解锁无限栏目和画报版式。已有超过 3 栏的配置不会被截断；新增栏目和切换到画报时才检查 Pro。
+- 后续新增的 Pro 功能免费包含。
+- 获取方式：发邮件到 `charone.in@gmail.com` 说明称呼即可，会回复一个由 Dodo Payments 生成的 key。Pro 弹窗里也有这个邮箱的快捷入口。
+- 在右上角钥匙按钮打开 Pro 弹窗，粘贴 License key 激活；扩展把 key、激活 ID 与状态保存在当前设备的 `chrome.storage.local`。
+- key 由 Dodo Payments 签发和校验：激活需要联网，永不过期，默认 3 次激活；Dodo 后台可以吊销单个 key。
+- key 不可转让、不可转售，仅供个人使用。
+- 使用条款：[TERMS.md](TERMS.md)。
 
-### 测试支付
+### 管理 Dodo License key
 
-1. 打开 Pro 弹窗，点「购买 Pro」，会进入 Dodo 测试 checkout。
-2. 使用测试卡：`4242 4242 4242 4242`，有效期 `06/32`，CVV `123`。
-3. 邮箱可以填你自己的测试邮箱；测试模式不会扣款。
-4. 付款成功后，Dodo 会把 License key 发到邮箱；也可以在 Dodo 测试后台的 License 记录里查看。
-5. 回到 Folio，粘贴 key，点「激活 Pro」。
-6. 验证：第 4 个栏目可以创建，画报版式可选；换回免费状态可清除 `folio:license` 后重载。
+签发、吊销和审核用的 key 都在 Dodo Payments 后台或 API 完成，扩展里没有任何私钥。流程见 [store/license-ops.md](store/license-ops.md)。
 
-切换到 live 前需要：
-
-- 在 Dodo 创建 live 产品、live License entitlement 和 live checkout；
-- 把 `app.js` 顶部的 `PRO` 改为 live API / checkout；
-- 移除 Test mode 文案；
-- 重新测试一次真实购买和 License 校验。
+1.4.0 起不再接受旧的 `FOLIO1` 离线 key；1.3.x 的旧 key 只在 1.3.x 版本里有效。
 
 ## 同步与天气
 
@@ -88,6 +79,9 @@ newtab.html        新标签页入口
 styles.css         全部样式
 feed.js            来源目录、RSS/Atom 解析、Feedly 搜索
 app.js             状态、缓存、界面与交互
+i18n.js            中英文文案（跟随浏览器语言）
+_locales/          Chrome 扩展名与描述（en / zh_CN）
+tools/license.mjs  仅用于 1.3.x 的离线 key（1.4.0 起不再校验）
 fonts/             本地打包的 Newsreader / Instrument Serif（OFL，许可证在同目录）
 icons/             扩展图标
 ```

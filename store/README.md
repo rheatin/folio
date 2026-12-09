@@ -1,19 +1,14 @@
 # Chrome Web Store submission
 
-Status: **not ready to upload yet**. The repository build is still Dodo **test mode**. Switch to a live Dodo product, remove the test-mode label, and run a real purchase before uploading.
+Status: **ready to upload.** Pro is free; license keys are issued and validated through Dodo Payments.
 
 ## Before uploading
 
 - [ ] Complete Chrome Web Store developer registration and publisher verification (the US$5 fee is already paid).
-- [ ] Complete Dodo live-mode onboarding and create a live product + live License Key entitlement + live checkout.
-- [ ] Create a live reviewer license key (see `license-ops.md`).
-- [ ] Update `PRO` in `app.js`:
-  - `testMode: false`
-  - live `apiBase`
-  - live `checkoutUrl`
-- [ ] Remove the `Test mode` line from the Pro dialog (it is conditional on `PRO.testMode`, so this happens automatically).
-- [ ] Set the version to `1.2.0` for the first store build.
-- [ ] Test a real purchase end to end: pay, receive email, activate, reload, add a 4th column, switch a column to gallery.
+- [x] Pro license flow uses Dodo Payments' public License API; no Folio server is involved.
+- [ ] Create the reviewer key in the live Dodo dashboard and paste it into the store Test instructions.
+- [ ] Set the version to `1.4.0` for this store build.
+- [ ] Test end to end: paste the reviewer key, reload, add a 4th column, switch a column to gallery, then clear `folio:license` and confirm the free tier.
 - [ ] Re-test free mode after clearing `folio:license`.
 - [ ] Build the ZIP without `dist/`, `store/`, `.git/`, and temporary files.
 - [ ] Verify the ZIP has `manifest.json` at its root.
@@ -41,7 +36,7 @@ PY
 1. Open <https://chrome.google.com/webstore/devconsole>.
 2. **Add new item** → choose `dist/folio-1.2.0.zip` → upload.
 3. Fill the left tabs:
-   - **Store listing**: `listing-zh.md`
+   - **Store listing**: `listing-en.md` as the default language, then `listing-zh.md` under "Add language" → Chinese (Simplified)
    - **Privacy**: the answers below
    - **Distribution**: Public, All regions, free item
    - **Test instructions**: `reviewer-instructions.md`, with the real reviewer key pasted in
@@ -52,10 +47,10 @@ The first upload should not contain the development-only `key`; the store will a
 
 ## Store listing
 
-Use the content in `listing-zh.md`.
+Use `listing-en.md` for the default English listing and `listing-zh.md` for the Chinese translation.
 
 - Primary category: **News & Weather**
-- Language: **中文（简体）**
+- Default language: **English (United States)**; add Chinese (Simplified) as a second language
 - Store icon: `icons/icon-128.png`
 - Screenshots: at least one 1280×800 PNG. `store/screenshot-1.png` is the main screenshot; `store/screenshot-2.png` is the column editor. The small promo tile is `store/promo-440x280.png`.
 - Small promo tile: 440×280 PNG if available. Optional but recommended.
@@ -74,23 +69,26 @@ Use the content in `listing-zh.md`.
 `geolocation`
 > Optional: automatically choose a city for the weather strip on first use, or when the user explicitly clicks “使用当前位置”. The user can deny the request and search for a city manually. Coordinates are rounded to two decimal places.
 
-`host permissions` (`https://*/*`, `http://*/*`)
-> The user can add arbitrary RSS/Atom feed URLs and source icons from any site. The extension fetches only the URLs the user configured (or selected during source discovery) and does not inject content scripts into websites. Broad host access is required because the feed reader cannot know the feed hosts in advance.
+`host permissions`
+> The manifest declares only the 28 built-in feed hosts plus the weather, geocoding, favicon, and feed-search endpoints. These are required so the default columns load without a prompt. No content scripts are injected into any site.
+
+`optional host permissions` (`https://*/*`, `http://*/*`)
+> Requested at runtime, only when the user adds or refreshes a custom RSS/Atom feed on a host that is not built in. The user sees Chrome's permission prompt and can decline; the built-in sources keep working either way.
 
 ### Remote code
 
 > No, I am not using remote code.
 
-All JavaScript is bundled in the extension. Dodo API responses are data, not executable code.
+All JavaScript is bundled in the extension. Nothing is loaded remotely.
 
 ### Data usage
 
 Disclose at least:
 
 - **Location**: optional rounded coordinates for weather; sent to Open-Meteo and BigDataCloud.
-- **Authentication information**: the Pro license key, activation ID, and validation status; sent to Dodo Payments for activation/validation.
+- **Authentication information**: the Pro license key, activation ID, and holder name are stored locally; the key is sent to Dodo Payments for activation and validation.
 
-Disclose in the privacy policy (already done): Dodo receives the customer's email and payment details on its hosted checkout; Folio does not receive card data. RSS requests go to the publishers the user selects; the developer does not receive them.
+Disclose in the privacy policy (already done): license requests are answered by email; RSS requests go to the publishers the user selects; the developer does not receive them.
 
 Certify all applicable statements:
 
@@ -111,20 +109,20 @@ Terms of sale URL:
 
 - Visibility: **Public**
 - Regions: **All regions**
-- Pricing: **Free**. Folio Pro is an optional external purchase through Dodo Payments; the Chrome Web Store does not process the payment.
+- Pricing: **Free**. Folio Pro is issued free of charge on request; no payment is taken in the extension.
 - The listing must clearly say that Pro is optional and that the free version works without payment.
 
 ## Likely review risks
 
-- **Broad host permissions**: justified above; arbitrary feed URLs are the core feature. There are no content scripts.
+- **Host permissions**: install-time access is limited to the built-in feed hosts and utility endpoints; arbitrary sites are optional and requested at runtime. There are no content scripts.
 - **Geolocation**: optional and user-triggerable; mention in the listing/description.
-- **External payment**: allowed by Chrome Web Store policy; the item is free and Pro is optional. The listing identifies `rheatin`, not Google, as the seller.
-- **License gate**: provide the reviewer key in Test instructions so reviewers can test Pro without paying.
-- **Test mode**: never upload a test-mode build. A real live purchase must be completed first.
+- **License gate**: provide the reviewer key in Test instructions so reviewers can test Pro.
+- **Email contact**: the Pro dialog shows a mailto link for key requests; keep it reachable during review.
+- **Localization**: the UI follows the browser language (English default, Chinese when `navigator.language` starts with `zh`). Both catalogs live in `i18n.js`; Chrome-level name and description use `_locales/`.
 
 ## After publishing
 
 - Watch the review status and email for rejection notices.
 - For updates, bump the version, rebuild the ZIP, upload, and submit.
 - Keep the review key out of the public repository.
-- Do not put the Dodo API key in the extension.
+- Never commit an issued key, a Dodo API key, or `~/.folio-license/private.pem`.

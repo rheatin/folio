@@ -345,46 +345,6 @@ a {
   vertical-align: middle;
 }
 
-#refresh .refresh-new {
-  display: none;
-}
-
-#refresh.has-new {
-  display: inline-flex;
-  align-items: center;
-  width: auto;
-  padding: 0 11px;
-  gap: 6px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
-}
-
-#refresh.has-new .refresh-new {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-#refresh.has-new .refresh-new::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-#refresh.has-new:hover:not(:disabled) {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-}
-
 /* ---------- board ---------- */
 
 .board {
@@ -1043,6 +1003,19 @@ body.is-empty /* Reliable right gutter at the end of horizontal scroll. */
   font-size: 11.5px;
   line-height: 1.65;
   color: var(--muted);
+}
+
+.blank-link {
+  margin-top: 9px;
+  font-size: 10.5px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.2s;
+}
+
+.blank-link:hover {
+  color: var(--accent);
 }
 
 .quiet-btn {
@@ -2121,22 +2094,26 @@ body.is-empty #add-top {
   color: var(--accent);
 }
 
-.license-buy,
 .license-activate {
   width: 100%;
 }
 
-.license-buy[hidden],
 .license-reason[hidden] {
   display: none;
 }
 
-.license-test {
-  margin: -4px 0 0;
+.license-request {
+  margin: 0;
+}
+
+.license-contact {
   color: var(--accent);
-  font-size: 9.5px;
-  line-height: 1.4;
-  text-align: center;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+}
+
+.license-contact:hover {
+  opacity: 0.75;
 }
 
 .license-redeem {

@@ -5,4 +5,5 @@ Thumbs.db
 dist/
 .tmp*
 node_modules/
+__pycache__/
 *.pem

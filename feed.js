@@ -1,6 +1,8 @@
 // Curated sources, feed fetching, RSS/Atom parsing, and feed discovery.
 // Everything runs in the extension page; no server or build step.
 
+import { t } from "./i18n.js";
+
 const REQUEST_TIMEOUT = 15000;
 
 const def = (id, title, url, site, category, extra = {}) => ({
@@ -13,48 +15,48 @@ const def = (id, title, url, site, category, extra = {}) => ({
   icon: extra.icon || "",
 });
 
-export const CATEGORIES = ["视觉", "科技", "世界", "阅读", "中文", "科学"];
+export const CATEGORIES = ["visual", "tech", "world", "reading", "chinese", "science"];
 
 export const SOURCES = [
-  def("colossal", "Colossal", "https://www.thisiscolossal.com/feed/", "https://www.thisiscolossal.com", "视觉", { gallery: true }),
-  def("creativeboom", "Creative Boom", "https://www.creativeboom.com/feed/", "https://www.creativeboom.com", "视觉", { gallery: true }),
-  def("designmilk", "Design Milk", "https://design-milk.com/feed/", "https://design-milk.com", "视觉", { gallery: true }),
+  def("colossal", "Colossal", "https://www.thisiscolossal.com/feed/", "https://www.thisiscolossal.com", "visual", { gallery: true }),
+  def("creativeboom", "Creative Boom", "https://www.creativeboom.com/feed/", "https://www.creativeboom.com", "visual", { gallery: true }),
+  def("designmilk", "Design Milk", "https://design-milk.com/feed/", "https://design-milk.com", "visual", { gallery: true }),
 
-  def("verge", "The Verge", "https://www.theverge.com/rss/index.xml", "https://www.theverge.com", "科技"),
-  def("hn", "Hacker News", "https://hnrss.org/frontpage", "https://news.ycombinator.com", "科技"),
-  def("ars", "Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "https://arstechnica.com", "科技"),
-  def("wired", "Wired", "https://www.wired.com/feed/rss", "https://www.wired.com", "科技"),
-  def("techcrunch", "TechCrunch", "https://techcrunch.com/feed/", "https://techcrunch.com", "科技"),
-  def("githubblog", "GitHub Blog", "https://github.blog/feed/", "https://github.blog", "科技"),
-  def("producthunt", "Product Hunt", "https://www.producthunt.com/feed", "https://www.producthunt.com", "科技"),
-  def("techreview", "MIT Technology Review", "https://www.technologyreview.com/feed/", "https://www.technologyreview.com", "科技"),
+  def("verge", "The Verge", "https://www.theverge.com/rss/index.xml", "https://www.theverge.com", "tech"),
+  def("hn", "Hacker News", "https://hnrss.org/frontpage", "https://news.ycombinator.com", "tech"),
+  def("ars", "Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "https://arstechnica.com", "tech"),
+  def("wired", "Wired", "https://www.wired.com/feed/rss", "https://www.wired.com", "tech"),
+  def("techcrunch", "TechCrunch", "https://techcrunch.com/feed/", "https://techcrunch.com", "tech"),
+  def("githubblog", "GitHub Blog", "https://github.blog/feed/", "https://github.blog", "tech"),
+  def("producthunt", "Product Hunt", "https://www.producthunt.com/feed", "https://www.producthunt.com", "tech"),
+  def("techreview", "MIT Technology Review", "https://www.technologyreview.com/feed/", "https://www.technologyreview.com", "tech"),
 
-  def("bbc", "BBC World", "https://feeds.bbci.co.uk/news/rss.xml", "https://www.bbc.com", "世界"),
-  def("nyt", "The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", "https://www.nytimes.com", "世界"),
-  def("npr", "NPR", "https://feeds.npr.org/1001/rss.xml", "https://www.npr.org", "世界"),
-  def("guardian", "The Guardian", "https://www.theguardian.com/world/rss", "https://www.theguardian.com", "世界"),
-  def("aljazeera", "Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "https://www.aljazeera.com", "世界"),
-  def("cnn", "CNN", "http://rss.cnn.com/rss/edition.rss", "https://www.cnn.com", "世界"),
+  def("bbc", "BBC World", "https://feeds.bbci.co.uk/news/rss.xml", "https://www.bbc.com", "world"),
+  def("nyt", "The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", "https://www.nytimes.com", "world"),
+  def("npr", "NPR", "https://feeds.npr.org/1001/rss.xml", "https://www.npr.org", "world"),
+  def("guardian", "The Guardian", "https://www.theguardian.com/world/rss", "https://www.theguardian.com", "world"),
+  def("aljazeera", "Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "https://www.aljazeera.com", "world"),
+  def("cnn", "CNN", "http://rss.cnn.com/rss/edition.rss", "https://www.cnn.com", "world"),
 
-  def("aeon", "Aeon", "https://aeon.co/feed.rss", "https://aeon.co", "阅读"),
-  def("kottke", "Kottke", "https://feeds.kottke.org/main", "https://kottke.org", "阅读"),
-  def("newyorker", "The New Yorker", "https://www.newyorker.com/feed/everything", "https://www.newyorker.com", "阅读"),
-  def("atlantic", "The Atlantic", "https://www.theatlantic.com/feed/all/", "https://www.theatlantic.com", "阅读"),
-  def("marginalian", "The Marginalian", "https://www.themarginalian.org/feed/", "https://www.themarginalian.org", "阅读"),
+  def("aeon", "Aeon", "https://aeon.co/feed.rss", "https://aeon.co", "reading"),
+  def("kottke", "Kottke", "https://feeds.kottke.org/main", "https://kottke.org", "reading"),
+  def("newyorker", "The New Yorker", "https://www.newyorker.com/feed/everything", "https://www.newyorker.com", "reading"),
+  def("atlantic", "The Atlantic", "https://www.theatlantic.com/feed/all/", "https://www.theatlantic.com", "reading"),
+  def("marginalian", "The Marginalian", "https://www.themarginalian.org/feed/", "https://www.themarginalian.org", "reading"),
 
-  def("sspai", "少数派", "https://sspai.com/feed", "https://sspai.com", "中文"),
-  def("ruanyf", "阮一峰的网络日志", "https://www.ruanyifeng.com/blog/atom.xml", "https://www.ruanyifeng.com", "中文"),
-  def("ifanr", "爱范儿", "https://www.ifanr.com/feed/", "https://www.ifanr.com", "中文"),
-  def("chiphell", "Chiphell", "https://www.chiphell.com/forum.php?mod=rss&auth=0", "https://www.chiphell.com", "中文"),
+  def("sspai", "SSPAI", "https://sspai.com/feed", "https://sspai.com", "chinese"),
+  def("ruanyf", "Ruan Yifeng", "https://www.ruanyifeng.com/blog/atom.xml", "https://www.ruanyifeng.com", "chinese"),
+  def("ifanr", "ifanr", "https://www.ifanr.com/feed/", "https://www.ifanr.com", "chinese"),
+  def("chiphell", "Chiphell", "https://www.chiphell.com/forum.php?mod=rss&auth=0", "https://www.chiphell.com", "chinese"),
 
-  def("quanta", "Quanta Magazine", "https://www.quantamagazine.org/feed/", "https://www.quantamagazine.org", "科学"),
-  def("nautilus", "Nautilus", "https://nautil.us/feed/", "https://nautil.us", "科学"),
+  def("quanta", "Quanta Magazine", "https://www.quantamagazine.org/feed/", "https://www.quantamagazine.org", "science"),
+  def("nautilus", "Nautilus", "https://nautil.us/feed/", "https://nautil.us", "science"),
 ];
 
 export const DEFAULT_COLUMNS = [
-  { title: "视觉", view: "gallery", sourceIds: ["colossal", "creativeboom"] },
-  { title: "科技", view: "list", sourceIds: ["verge", "hn", "sspai", "chiphell"] },
-  { title: "今日", view: "list", sourceIds: ["bbc", "nyt", "npr"] },
+  { titleKey: "category.visual", view: "gallery", sourceIds: ["colossal", "creativeboom"] },
+  { titleKey: "category.tech", view: "list", sourceIds: ["verge", "hn", "sspai", "chiphell"] },
+  { titleKey: "category.today", view: "list", sourceIds: ["bbc", "nyt", "npr"] },
 ];
 
 export function sourceById(id) {
@@ -236,16 +238,16 @@ export function parseFeed(xml, baseUrl) {
   try {
     doc = new DOMParser().parseFromString(xml, "application/xml");
   } catch {
-    throw new Error("无法解析这个订阅源");
+    throw new Error(t("feed.unparsable"));
   }
-  if (!doc || !doc.documentElement) throw new Error("无法解析这个订阅源");
+  if (!doc || !doc.documentElement) throw new Error(t("feed.unparsable"));
   if (local(doc.documentElement) === "parsererror" || doc.querySelector("parsererror")) {
-    throw new Error("这个链接不是有效的 RSS / Atom");
+    throw new Error(t("feed.notFeed"));
   }
 
   const root = doc.documentElement;
   const metaRoot = doc.getElementsByTagName("channel")[0] || root;
-  const feedTitle = cleanTitle(directText(metaRoot, ["title"])) || "未命名来源";
+  const feedTitle = cleanTitle(directText(metaRoot, ["title"])) || t("feed.untitled");
 
   let site = "";
   const atomLink = [...metaRoot.children].find((child) => local(child) === "link" && (child.getAttribute("rel") || "alternate") === "alternate");
@@ -261,7 +263,7 @@ export function parseFeed(xml, baseUrl) {
   if (!icon) icon = resolveUrl(directText(metaRoot, ["icon", "logo"]), baseUrl);
 
   const nodes = [...doc.getElementsByTagName("item"), ...doc.getElementsByTagName("entry")];
-  if (!nodes.length) throw new Error("这个订阅源里还没有文章");
+  if (!nodes.length) throw new Error(t("error.noArticles"));
 
   const items = [];
   for (const item of nodes.slice(0, 50)) {
@@ -300,7 +302,7 @@ export function parseFeed(xml, baseUrl) {
     items.push({ title, link, summary, image, date });
   }
 
-  if (!items.length) throw new Error("这个订阅源里还没有文章");
+  if (!items.length) throw new Error(t("error.noArticles"));
   items.sort((a, b) => (b.date || 0) - (a.date || 0));
   return { title: feedTitle, site, icon, items };
 }
@@ -331,7 +333,7 @@ export async function searchFeeds(query) {
         url: feedUrl,
         site: result.website || "",
         icon: result.iconUrl || "",
-        category: "搜索",
+        category: "search",
         gallery: false,
         description: htmlToText(result.description || "").slice(0, 80),
         subscribers: Number(result.subscribers) || 0,

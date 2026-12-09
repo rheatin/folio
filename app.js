@@ -10,6 +10,7 @@ import {
   hostOf,
   faviconFor,
 } from "./feed.js";
+import { t, LOCALE, categoryName } from "./i18n.js";
 
 const CONFIG_KEY = "folio:config";
 const CACHE_PREFIX = "folio:cache:";
@@ -21,15 +22,14 @@ const CHECK_MIN_AGE = 5 * 60_000;
 const FREE_COLUMNS = 3;
 
 const PRO = {
-  testMode: true,
-  price: "$0.99",
-  apiBase: "https://test.dodopayments.com",
-  checkoutUrl: "https://test.checkout.dodopayments.com/buy/pdt_0NtILWo3eB4nd5mz3sCXd",
+  apiBase: "https://live.dodopayments.com",
 };
+const LICENSE_CONTACT = "charone.in@gmail.com";
 const TERMS_URL = "https://github.com/rheatin/folio/blob/main/TERMS.md";
 
 const localStore = globalThis.chrome?.storage?.local;
 const syncStore = globalThis.chrome?.storage?.sync;
+const permissionsApi = globalThis.chrome?.permissions;
 
 const ICONS = {
   refresh:
@@ -66,6 +66,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5.5 14.5 12 8l6.5 6.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   chevronDown:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5.5 9.5 12 16l6.5-6.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  undo:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9 7H5v-4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 7a8 8 0 1 1-1.2 6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>',
   cloud:
     '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6.5 17.5h10a3.6 3.6 0 0 0 .4-7.2 5.4 5.4 0 0 0-10.2-1.2A4 4 0 0 0 6.5 17.5Z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
   partly:
@@ -86,6 +88,7 @@ const ICONS = {
 
 const board = document.querySelector("#board");
 const refreshBtn = document.querySelector("#refresh");
+const undoBtn = document.querySelector("#undo");
 const themeBtn = document.querySelector("#theme");
 const proBtn = document.querySelector("#pro");
 const addTopBtn = document.querySelector("#add-top");
@@ -99,9 +102,10 @@ const updatedSep = document.querySelector("#updated-sep");
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
-const pendingCache = new Map();
+let previousSnapshot = null;
 const errors = new Map();
 const loading = new Set();
+let missingAccess = new Set();
 const inflight = new Map();
 const paintTimers = new Map();
 let activeMenu = null;
@@ -112,7 +116,7 @@ let weatherCache = null;
 let weatherLoading = false;
 let weatherError = false;
 let weatherLocating = false;
-let license = { key: "", instanceId: "", status: "free", checkedAt: 0 };
+let license = { key: "", instanceId: "", name: "", status: "free", checkedAt: 0 };
 
 const el = (tag, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -208,11 +212,11 @@ function normalizeSource(source) {
   if (!url) return null;
   return {
     id: String(source.id || uid()),
-    title: String(source.title || hostOf(url) || "来源").trim(),
+    title: String(source.title || hostOf(url) || t("source.fallback")).trim(),
     url,
     site: String(source.site || ""),
     icon: String(source.icon || ""),
-    category: String(source.category || "自定义"),
+    category: String(source.category || "custom"),
     gallery: Boolean(source.gallery),
   };
 }
@@ -223,7 +227,7 @@ function normalizeWeather(raw) {
   const longitude = Number(raw.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   return {
-    name: String(raw.name || "当前位置").trim(),
+    name: String(raw.name || t("location.current")).trim(),
     admin1: String(raw.admin1 || "").trim(),
     country: String(raw.country || "").trim(),
     latitude,
@@ -248,7 +252,7 @@ function normalizeConfig(raw) {
         }
         return {
           id: String(column.id || uid()),
-          title: String(column.title || "").trim() || `栏目 ${index + 1}`,
+          title: String(column.title || "").trim() || t("column.default", { n: index + 1 }),
           view: column.view === "gallery" ? "gallery" : "list",
           sources,
         };
@@ -273,7 +277,7 @@ function seedConfig() {
     updatedAt: Date.now(),
     columns: DEFAULT_COLUMNS.map((spec) => ({
       id: uid(),
-      title: spec.title,
+      title: t(spec.titleKey),
       view: spec.view,
       sources: spec.sourceIds
         .map((id) => sourceById(id))
@@ -338,13 +342,30 @@ async function boot() {
   } else if (config.weather && !sameWeatherLocation(weatherCache, config.weather)) {
     refreshWeather();
   }
+  auditFeedAccess();
   checkForUpdates();
   if (license.key) validateLicense();
 }
 
 function bindChrome() {
-  refreshBtn.replaceChildren(iconEl("refresh"), el("span", "refresh-new", "有新内容"));
+  document.documentElement.lang = LOCALE === "zh" ? "zh-CN" : "en";
+  const brandSub = document.querySelector("#brand-sub");
+  if (brandSub) brandSub.textContent = t("brand.sub");
+  document.title = t("brand.title");
+  board.setAttribute("aria-label", t("board.label"));
+  refreshBtn.title = t("refresh.all");
+  refreshBtn.setAttribute("aria-label", t("refresh.all"));
+  themeBtn.setAttribute("aria-label", t("theme.toggle"));
+  addTopBtn.title = t("editor.new");
+  addTopBtn.setAttribute("aria-label", t("editor.new"));
+  proBtn.title = t("pro.unlock");
+  proBtn.setAttribute("aria-label", t("pro.unlock"));
+  refreshBtn.replaceChildren(iconEl("refresh"));
   refreshBtn.addEventListener("click", refreshAll);
+  undoBtn.replaceChildren(iconEl("undo"));
+  undoBtn.title = t("refresh.undo");
+  undoBtn.setAttribute("aria-label", t("refresh.undo"));
+  undoBtn.addEventListener("click", restoreSnapshot);
   themeBtn.addEventListener("click", toggleTheme);
   proBtn.replaceChildren(iconEl("pro"));
   proBtn.addEventListener("click", () => openLicenseDialog());
@@ -377,12 +398,23 @@ function bindChrome() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && activeMenu) closeMenu();
   });
+  permissionsApi?.onAdded?.addListener(() => {
+    auditFeedAccess();
+  });
+  permissionsApi?.onRemoved?.addListener(() => {
+    auditFeedAccess();
+  });
 }
 
 function renderClock() {
   const now = new Date();
-  dateEl.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
-  weekdayEl.textContent = `星期${"日一二三四五六"[now.getDay()]}`;
+  const locale = LOCALE === "zh" ? "zh-CN" : "en-US";
+  dateEl.textContent = new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: LOCALE === "zh" ? "numeric" : "short",
+    day: "numeric",
+  }).format(now);
+  weekdayEl.textContent = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(now);
   clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   clockEl.dateTime = now.toISOString();
 }
@@ -397,7 +429,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   themeBtn.replaceChildren(iconEl(theme === "dark" ? "sun" : "moon"));
-  themeBtn.title = theme === "dark" ? "切换到浅色" : "切换到深色";
+  themeBtn.title = t(theme === "dark" ? "theme.toLight" : "theme.toDark");
   themeBtn.setAttribute("aria-label", themeBtn.title);
 }
 
@@ -412,11 +444,6 @@ function renderBoard({ animate = false } = {}) {
   paintTimers.clear();
   closeMenu();
   const columns = visibleColumns();
-  const active = new Set(columns.flatMap((column) => column.sources.map((source) => source.url)));
-  for (const url of pendingCache.keys()) {
-    if (!active.has(url)) pendingCache.delete(url);
-  }
-  if (!pendingCache.size) hideFresh();
   board.replaceChildren();
   document.body.classList.toggle("is-empty", columns.length === 0);
   refreshBtn.disabled = columns.length === 0;
@@ -435,7 +462,9 @@ function formatUpdatedTime(timestamp) {
   const date = new Date(timestamp);
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
   if (date.toDateString() === new Date().toDateString()) return time;
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
+  const locale = LOCALE === "zh" ? "zh-CN" : "en-US";
+  const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(date);
+  return `${day} ${time}`;
 }
 
 function latestCacheTime() {
@@ -457,23 +486,23 @@ function renderUpdated() {
   }
   updatedSep.hidden = false;
   updatedEl.hidden = false;
-  updatedEl.textContent = `更新于 ${formatUpdatedTime(latest)}`;
-  updatedEl.title = `来源上次成功抓取：${new Date(latest).toLocaleString("zh-CN")}`;
+  updatedEl.textContent = t("date.updated", { time: formatUpdatedTime(latest) });
+  updatedEl.title = t("date.updatedTitle", { time: new Date(latest).toLocaleString(LOCALE === "zh" ? "zh-CN" : "en-US") });
   updatedEl.classList.toggle("is-stale", Date.now() - latest > 6 * 60 * 60 * 1000);
 }
 
 function weatherInfo(code, isDay) {
   const c = Number(code);
-  if (c === 0) return { icon: isDay ? "sun" : "moon", label: "晴" };
-  if (c === 1) return { icon: isDay ? "partly" : "cloud", label: "大致晴朗" };
-  if (c === 2) return { icon: isDay ? "partly" : "cloud", label: "多云" };
-  if (c === 3) return { icon: "cloud", label: "阴" };
-  if (c === 45 || c === 48) return { icon: "fog", label: c === 48 ? "雾凇" : "雾" };
-  if ([51, 53, 55, 56, 57].includes(c)) return { icon: "drizzle", label: "毛毛雨" };
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { icon: "rain", label: "雨" };
-  if ([71, 73, 75, 77, 85, 86].includes(c)) return { icon: "snow", label: "雪" };
-  if ([95, 96, 99].includes(c)) return { icon: "thunder", label: "雷暴" };
-  return { icon: "cloud", label: "天气" };
+  if (c === 0) return { icon: isDay ? "sun" : "moon", label: t("weather.clear") };
+  if (c === 1) return { icon: isDay ? "partly" : "cloud", label: t("weather.mostlyClear") };
+  if (c === 2) return { icon: isDay ? "partly" : "cloud", label: t("weather.partlyCloudy") };
+  if (c === 3) return { icon: "cloud", label: t("weather.overcast") };
+  if (c === 45 || c === 48) return { icon: "fog", label: t(c === 48 ? "weather.rimeFog" : "weather.fog") };
+  if ([51, 53, 55, 56, 57].includes(c)) return { icon: "drizzle", label: t("weather.drizzle") };
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(c)) return { icon: "rain", label: t("weather.rain") };
+  if ([71, 73, 75, 77, 85, 86].includes(c)) return { icon: "snow", label: t("weather.snow") };
+  if ([95, 96, 99].includes(c)) return { icon: "thunder", label: t("weather.thunderstorm") };
+  return { icon: "cloud", label: t("location.weather") };
 }
 
 function shortCity(name) {
@@ -500,15 +529,15 @@ function renderWeather() {
     weatherBtn.classList.add("is-unset");
     if (weatherLocating) {
       weatherBtn.append(iconEl("pin"));
-      weatherBtn.append(el("span", "weather-city", "定位中…"));
-      weatherBtn.title = "正在获取当前位置";
-      weatherBtn.setAttribute("aria-label", "正在获取当前位置");
+      weatherBtn.append(el("span", "weather-city", t("location.locating")));
+      weatherBtn.title = t("location.locatingTitle");
+      weatherBtn.setAttribute("aria-label", t("location.locatingTitle"));
       return;
     }
     weatherBtn.append(iconEl("cloud"));
-    weatherBtn.append(el("span", "weather-city", "添加天气"));
-    weatherBtn.title = "设置天气城市";
-    weatherBtn.setAttribute("aria-label", "添加天气，点击设置城市");
+    weatherBtn.append(el("span", "weather-city", t("location.addWeather")));
+    weatherBtn.title = t("location.setCity");
+    weatherBtn.setAttribute("aria-label", t("location.addWeatherHint"));
     return;
   }
 
@@ -517,7 +546,7 @@ function renderWeather() {
   const info = weatherInfo(cached?.code, cached?.isDay);
   weatherBtn.append(iconEl(weatherLoading && !cached ? "cloud" : info.icon));
   weatherBtn.append(el("span", "weather-city", shortCity(location.name)));
-  const statusLabel = cached ? info.label : weatherLoading ? "更新中" : "天气";
+  const statusLabel = cached ? info.label : weatherLoading ? t("location.updating") : t("location.weather");
   weatherBtn.append(el("span", "weather-state", statusLabel));
   const temperature =
     cached && Number.isFinite(cached.temperature)
@@ -531,11 +560,16 @@ function renderWeather() {
   if (cached) {
     details.push(info.label);
     if (Number.isFinite(cached.high) && Number.isFinite(cached.low)) {
-      details.push(`最高 ${Math.round(cached.high)}° / 最低 ${Math.round(cached.low)}°`);
+      details.push(t("location.highLow", { high: Math.round(cached.high), low: Math.round(cached.low) }));
     }
   }
-  weatherBtn.title = `${location.name}${details.length ? ` · ${details.join(" · ")}` : ""}${weatherError ? " · 天气更新失败" : weatherLoading ? " · 正在更新" : ""}`;
-  weatherBtn.setAttribute("aria-label", `${weatherBtn.title}；点击修改天气城市`);
+  const suffix = weatherError
+    ? ` · ${t("location.updateFailed")}`
+    : weatherLoading
+      ? ` · ${t("location.updatingLabel")}`
+      : "";
+  weatherBtn.title = `${location.name}${details.length ? ` · ${details.join(" · ")}` : ""}${suffix}`;
+  weatherBtn.setAttribute("aria-label", `${weatherBtn.title} · ${t("location.changeCity")}`);
 }
 
 async function fetchJson(url, timeout = 15000) {
@@ -567,7 +601,7 @@ async function fetchWeatherFor(location) {
   const current = data.current || {};
   const daily = data.daily || {};
   const temperature = Number(current.temperature_2m);
-  if (!Number.isFinite(temperature)) throw new Error("天气数据不可用");
+  if (!Number.isFinite(temperature)) throw new Error(t("location.unavailable"));
   return {
     at: Date.now(),
     latitude: location.latitude,
@@ -583,7 +617,7 @@ async function fetchWeatherFor(location) {
 function getBrowserPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
-      reject(new Error("这个浏览器不支持定位"));
+      reject(new Error(t("location.unsupported")));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -601,12 +635,12 @@ async function reverseGeocode(latitude, longitude) {
       10000
     );
     return {
-      name: data.city || data.locality || data.principalSubdivision || "当前位置",
+      name: data.city || data.locality || data.principalSubdivision || t("location.current"),
       admin1: data.principalSubdivision || "",
       country: data.countryName || "",
     };
   } catch {
-    return { name: "当前位置", admin1: "", country: "" };
+    return { name: t("location.current"), admin1: "", country: "" };
   }
 }
 
@@ -620,7 +654,7 @@ async function locateWeather({ dialog = null } = {}) {
     const longitude = Number(position.longitude.toFixed(2));
     const place = await reverseGeocode(latitude, longitude);
     config.weather = {
-      name: place.name || "当前位置",
+      name: place.name || t("location.current"),
       admin1: place.admin1 || "",
       country: place.country || "",
       latitude,
@@ -684,7 +718,7 @@ function visibleColumns() {
 function configLimitMessage(next) {
   if (isPro()) return "";
   if (next.columns.filter((column) => column.view === "gallery").length > 1) {
-    return "免费版最多保留 1 个画报栏目。请先升级 Pro，或把多余栏目改为列表后再导入。";
+    return t("pro.importGalleryLimit");
   }
   return "";
 }
@@ -698,6 +732,7 @@ async function loadLicense() {
       license = {
         key: saved.key.trim(),
         instanceId: String(saved.instanceId || ""),
+        name: String(saved.name || ""),
         status: saved.status === "active" ? "active" : "free",
         checkedAt: Number(saved.checkedAt) || 0,
       };
@@ -719,7 +754,9 @@ function applyLicenseUI() {
   if (!proBtn) return;
   const active = isPro();
   proBtn.classList.toggle("is-pro", active);
-  proBtn.title = active ? "Folio Pro 已激活" : `升级 Folio Pro — ${PRO.price}`;
+  proBtn.title = active
+    ? t("pro.activatedWith", { name: license.name })
+    : t("pro.unlock");
   proBtn.setAttribute("aria-label", proBtn.title);
 }
 
@@ -738,12 +775,19 @@ async function licenseRequest(path, body) {
       const message =
         data?.error?.message ||
         data?.message ||
-        (typeof data?.error === "string" ? data.error : `Dodo HTTP ${response.status}`);
+        (typeof data?.error === "string" ? data.error : `HTTP ${response.status}`);
       const error = new Error(message);
       error.status = response.status;
       throw error;
     }
     return data;
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      const timeout = new Error(t("pro.timeout"));
+      timeout.status = 0;
+      throw timeout;
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -753,45 +797,42 @@ async function validateLicense() {
   if (!license.key) return false;
   const wasPro = isPro();
   try {
-    const data = await licenseRequest("/licenses/validate", { license_key: license.key });
-    if (data?.valid) {
-      license.status = "active";
-      license.checkedAt = Date.now();
-    } else {
-      license.status = "free";
-    }
-    await persistLicense();
-    applyLicenseUI();
-    if (wasPro !== isPro()) {
-      renderBoard({ animate: true });
-      if (isPro()) checkForUpdates();
-    }
-    return isPro();
+    const data = await licenseRequest("/licenses/validate", {
+      license_key: license.key,
+    });
+    license.status = data?.valid ? "active" : "free";
+    license.checkedAt = Date.now();
   } catch (error) {
     if (error.status >= 400 && error.status < 500) {
       license.status = "free";
-      await persistLicense();
-      applyLicenseUI();
-      if (wasPro) renderBoard({ animate: true });
     }
-    return isPro();
+    console.warn("Folio: license check failed", error);
   }
+  await persistLicense();
+  applyLicenseUI();
+  if (wasPro !== isPro()) renderBoard({ animate: true });
+  return isPro();
 }
 
 async function activateLicense(rawKey) {
   const key = String(rawKey || "").trim();
-  if (!key) throw new Error("请输入 License key。");
+  if (!key) throw new Error(t("pro.enterKey"));
   if (license.key === key && license.status === "active" && (await validateLicense())) {
     return license;
   }
-  const wasPro = isPro();
   const data = await licenseRequest("/licenses/activate", {
     license_key: key,
     name: "Folio on Chrome",
+  }).catch((error) => {
+    if (error.status === 0) throw error;
+    if (error.status >= 400 && error.status < 500) throw new Error(t("pro.failed"));
+    throw new Error(t("pro.server"));
   });
+  const wasPro = isPro();
   license = {
     key,
-    instanceId: String(data.id || ""),
+    instanceId: String(data?.id || ""),
+    name: String(data?.name || data?.customer?.name || ""),
     status: "active",
     checkedAt: Date.now(),
   };
@@ -809,9 +850,9 @@ function openLicenseDialog(reason = "") {
   const active = isPro();
   const reasonText =
     reason === "columns"
-      ? `免费版最多显示 ${FREE_COLUMNS} 个栏目。Pro 解锁全部栏目。`
+      ? t("pro.reasonColumns", { n: FREE_COLUMNS })
       : reason === "gallery"
-        ? "画报版式是 Pro 功能。"
+        ? t("pro.reasonGallery")
         : "";
 
   const dialog = document.createElement("dialog");
@@ -822,33 +863,32 @@ function openLicenseDialog(reason = "") {
       <header class="license-head">
         <div>
           <p class="eyebrow">Folio Pro</p>
-          <h2>让阅读再完整一点</h2>
+          <h2>${t("pro.headline")}</h2>
         </div>
-        <button class="icon-btn license-close" type="button" aria-label="关闭"></button>
+        <button class="icon-btn license-close" type="button" aria-label="${t("common.close")}"></button>
       </header>
       <div class="license-body">
         <div class="license-price">
-          <strong>${PRO.price}</strong>
-          <span>一次买断 · 后续 Pro 更新免费</span>
+          <strong>${t("pro.free")}</strong>
+          <span>${t("pro.freeNote")}</span>
         </div>
         ${reasonText ? `<p class="license-reason">${reasonText}</p>` : ""}
         <ul class="license-features">
-          <li>无限栏目，不再受 3 栏限制</li>
-          <li>画报版式，适合图片型来源</li>
-          <li>后续新增的 Pro 功能免费包含</li>
+          <li>${t("pro.feature1")}</li>
+          <li>${t("pro.feature2")}</li>
+          <li>${t("pro.feature3")}</li>
         </ul>
-        <button class="btn primary license-buy" type="button">购买 Pro</button>
-        ${PRO.testMode ? '<p class="license-test">Test mode：测试支付不会真实扣款</p>' : ""}
+        <p class="license-note license-request">${t("pro.requestBefore")} <a class="license-contact" href="mailto:${LICENSE_CONTACT}?subject=Folio%20Pro%20License%20key">${LICENSE_CONTACT}</a> ${t("pro.requestAfter")}</p>
         <div class="license-redeem" ${active ? "hidden" : ""}>
-          <div class="license-divider"><span>已购买？输入 License key</span></div>
+          <div class="license-divider"><span>${t("pro.redeem")}</span></div>
           <label class="field license-field">
-            <span class="field-label">License key</span>
-            <input class="license-key" type="text" autocomplete="off" spellcheck="false" placeholder="粘贴 Dodo 邮件中的 License key">
+            <span class="field-label">${t("pro.keyLabel")}</span>
+            <input class="license-key" type="text" autocomplete="off" spellcheck="false" placeholder="${t("pro.keyPlaceholder")}">
           </label>
-          <button class="btn primary license-activate" type="button">激活 Pro</button>
+          <button class="btn primary license-activate" type="button">${t("pro.activate")}</button>
         </div>
         <p class="license-status" role="status"></p>
-        <p class="license-note">License 由 Dodo Payments 提供；Folio 只保存激活状态，不保存支付信息。购买即表示同意<a class="license-terms" href="${TERMS_URL}" target="_blank" rel="noopener noreferrer">销售条款</a>。</p>
+        <p class="license-note">${t("pro.note")} <a class="license-terms" href="${TERMS_URL}" target="_blank" rel="noopener noreferrer">${t("pro.noteHere")}</a>${t("pro.noteEnd")}</p>
       </div>
     </div>`;
 
@@ -857,7 +897,6 @@ function openLicenseDialog(reason = "") {
   dialog.showModal();
 
   const closeBtn = dialog.querySelector(".license-close");
-  const buyBtn = dialog.querySelector(".license-buy");
   const redeem = dialog.querySelector(".license-redeem");
   const input = dialog.querySelector(".license-key");
   const activateBtn = dialog.querySelector(".license-activate");
@@ -882,37 +921,31 @@ function openLicenseDialog(reason = "") {
   };
 
   if (active) {
-    setStatus("已激活 · Pro 功能已解锁");
+    setStatus(t("pro.activated"));
     if (reasonEl) reasonEl.hidden = true;
-    buyBtn.hidden = true;
     input.disabled = true;
   }
 
-  buyBtn.addEventListener("click", () => {
-    window.open(PRO.checkoutUrl, "_blank", "noopener,noreferrer");
-  });
-
   activateBtn.addEventListener("click", async () => {
     if (!input.value.trim()) {
-      setStatus("请输入 License key。", "error");
+      setStatus(t("pro.enterKey"), "error");
       input.focus();
       return;
     }
     activateBtn.disabled = true;
-    activateBtn.textContent = "正在激活…";
-    setStatus("正在连接 Dodo Payments…");
+    activateBtn.textContent = t("pro.activating");
+    setStatus(t("pro.verifying"));
     try {
       await activateLicense(input.value);
-      setStatus("已激活 · Pro 功能已解锁", "ok");
+      setStatus(t("pro.activated"), "ok");
       if (reasonEl) reasonEl.hidden = true;
-      buyBtn.hidden = true;
       redeem.hidden = true;
       applyLicenseUI();
     } catch (error) {
-      setStatus(error?.message || "激活失败，请检查 License key。", "error");
+      setStatus(error?.message || t("pro.failed"), "error");
     } finally {
       activateBtn.disabled = false;
-      activateBtn.textContent = "激活 Pro";
+      activateBtn.textContent = t("pro.activate");
     }
   });
 
@@ -925,29 +958,29 @@ function openWeatherDialog() {
   if (activeDialog) return;
   const dialog = document.createElement("dialog");
   dialog.className = "weather-dialog";
-  dialog.setAttribute("aria-label", "设置天气城市");
+  dialog.setAttribute("aria-label", t("location.weatherDialogLabel"));
   dialog.innerHTML = `
     <div class="weather-shell">
       <header class="weather-head">
         <div>
-          <p class="eyebrow">天气</p>
-          <h2>你在哪里？</h2>
+          <p class="eyebrow">${t("location.weatherTitle")}</p>
+          <h2>${t("location.whereAreYou")}</h2>
         </div>
-        <button class="icon-btn weather-close" type="button" aria-label="关闭"></button>
+        <button class="icon-btn weather-close" type="button" aria-label="${t("common.close")}"></button>
       </header>
       <div class="weather-body">
         <div class="weather-current" hidden></div>
         <div class="weather-search">
           <span class="search-icon"></span>
-          <input type="search" placeholder="搜索城市，例如 上海" autocomplete="off" spellcheck="false">
+          <input type="search" placeholder="${t("location.searchPlaceholder")}" autocomplete="off" spellcheck="false">
         </div>
         <div class="weather-results"></div>
       </div>
       <footer class="weather-foot">
-        <span class="weather-credit">天气数据：Open-Meteo</span>
+        <span class="weather-credit">${t("location.weatherCredit")}</span>
         <div class="weather-actions">
-          <button class="btn quiet weather-locate" type="button">使用当前位置</button>
-          <button class="btn quiet weather-remove" type="button" hidden>移除天气</button>
+          <button class="btn quiet weather-locate" type="button">${t("location.useCurrent")}</button>
+          <button class="btn quiet weather-remove" type="button" hidden>${t("location.remove")}</button>
         </div>
       </footer>
     </div>`;
@@ -1011,7 +1044,7 @@ function openWeatherDialog() {
     if (weatherLocating) return;
     const located = await locateWeather({ dialog });
     if (!located && dialog.isConnected) {
-      renderStatus("无法获取位置，请检查浏览器定位权限，或手动搜索城市。");
+      renderStatus(t("location.denied"));
     }
   });
 
@@ -1022,7 +1055,7 @@ function openWeatherDialog() {
 
   async function searchCities(query) {
     const seq = ++searchSeq;
-    renderStatus("正在搜索城市…");
+    renderStatus(t("location.searching"));
     try {
       const data = await fetchJson(
         `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=zh&format=json`
@@ -1030,7 +1063,7 @@ function openWeatherDialog() {
       if (seq !== searchSeq || !dialog.isConnected) return;
       const results = Array.isArray(data.results) ? data.results : [];
       if (!results.length) {
-        renderStatus("没有找到这个城市，换个写法试试。");
+        renderStatus(t("location.notFound"));
         return;
       }
       resultsEl.replaceChildren();
@@ -1062,7 +1095,7 @@ function openWeatherDialog() {
         resultsEl.append(button);
       }
     } catch {
-      if (seq === searchSeq && dialog.isConnected) renderStatus("搜索暂时不可用，请稍后再试。");
+      if (seq === searchSeq && dialog.isConnected) renderStatus(t("location.searchUnavailable"));
     }
   }
 
@@ -1071,25 +1104,25 @@ function openWeatherDialog() {
     const query = input.value.trim();
     searchSeq += 1;
     if (!query) {
-      renderStatus("输入城市名开始搜索，例如「上海」。");
+      renderStatus(t("location.searchHint"));
       return;
     }
     debounce = setTimeout(() => searchCities(query), 320);
   });
 
-  renderStatus("输入城市名开始搜索，例如「上海」。");
+  renderStatus(t("location.searchHint"));
   requestAnimationFrame(() => input.focus());
 }
 
 function emptyBoard() {
   const wrap = el("div", "empty-board");
-  wrap.append(el("p", "eyebrow", "你的阅读，尚未排版"));
-  wrap.append(el("h2", "empty-title", "从一栏开始。"));
+  wrap.append(el("p", "eyebrow", t("empty.eyebrow")));
+  wrap.append(el("h2", "empty-title", t("empty.title")));
   wrap.append(
-    el("p", "empty-copy", "挑几个喜欢的来源，Folio 会把它们排成一份安静、可读的版面。")
+    el("p", "empty-copy", t("empty.copy"))
   );
-  wrap.append(el("p", "empty-hint", "支持 RSS 与 Atom"));
-  const button = el("button", "btn primary", "新建一个栏目");
+  wrap.append(el("p", "empty-hint", t("empty.hint")));
+  const button = el("button", "btn primary", t("empty.action"));
   button.type = "button";
   button.addEventListener("click", () => openEditor());
   wrap.append(button);
@@ -1106,7 +1139,7 @@ function cardEl(column, index, animate = false) {
   const heading = el("div", "card-heading");
   const kicker = el("div", "card-kicker");
   kicker.append(el("span", "card-index", pad(index + 1)));
-  kicker.append(el("span", "card-kicker-text", column.view === "gallery" ? "画报" : "阅读"));
+  kicker.append(el("span", "card-kicker-text", t(column.view === "gallery" ? "card.gallery" : "card.reading")));
   heading.append(kicker);
   heading.append(el("h2", "card-title", column.title));
 
@@ -1120,14 +1153,14 @@ function cardEl(column, index, animate = false) {
   );
   if (pending) {
     const dot = el("span", "sync-dot");
-    dot.title = "正在同步";
+    dot.title = t("card.syncing");
     actions.append(dot);
   }
 
   const menuButton = el("button", "icon-btn card-menu", "");
   menuButton.type = "button";
-  menuButton.title = "栏目选项";
-  menuButton.setAttribute("aria-label", "栏目选项");
+  menuButton.title = t("card.options");
+  menuButton.setAttribute("aria-label", t("card.options"));
   menuButton.setAttribute("aria-haspopup", "menu");
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.append(iconEl("more"));
@@ -1141,9 +1174,11 @@ function cardEl(column, index, animate = false) {
 
   const body = el("div", "card-body");
   const failed = column.sources.filter((source) => errors.has(source.url));
+  const blocked = column.sources.filter((source) => missingAccess.has(originPattern(source.url)));
   const items = mergedItems(column);
 
   if (items.length) {
+    if (blocked.length) body.append(accessNote(column, blocked));
     const pictures = items.filter((item) => item.image);
     if (column.view === "gallery" && pictures.length >= 2) {
       renderGallery(body, items);
@@ -1151,14 +1186,30 @@ function cardEl(column, index, animate = false) {
       renderList(body, items);
     }
     if (failed.length) body.append(errorNote(column, failed));
+  } else if (blocked.length) {
+    body.append(
+      blankState(
+        t("card.needAccessTitle"),
+        t("card.needAccessCopy", {
+          hosts: [...new Set(blocked.map((source) => hostOf(source.url)))].filter(Boolean).join(", "),
+        }),
+        () => grantFeedAccess(column, blocked),
+        t("card.grant"),
+        {
+          label: t("card.grantAll"),
+          title: t("card.grantAllHint"),
+          action: () => grantAllFeeds({ refresh: true }),
+        }
+      )
+    );
   } else if (pending) {
     renderSkeleton(body);
   } else if (failed.length) {
-    body.append(blankState("来源没有回应", "检查一下网络，或稍后再试。", () => refreshColumn(column, { force: true })));
+    body.append(blankState(t("card.noResponse"), t("card.checkNetwork"), () => refreshColumn(column, { force: true })));
   } else if (!column.sources.length) {
-    body.append(blankState("这一栏还是空的", "为它挑几个来源吧。", () => openEditor(column), "添加来源"));
+    body.append(blankState(t("card.empty"), t("card.pickSources"), () => openEditor(column), t("card.addSource")));
   } else {
-    body.append(blankState("暂时没有内容", "这些来源还没有新的文章。", () => refreshColumn(column, { force: true })));
+    body.append(blankState(t("card.nothing"), t("card.nothingCopy"), () => refreshColumn(column, { force: true })));
   }
 
   card.append(body);
@@ -1323,7 +1374,7 @@ function renderSkeleton(body) {
   body.append(wrap);
 }
 
-function blankState(title, copy, action, actionLabel = "重新加载") {
+function blankState(title, copy, action, actionLabel = t("common.reload"), secondary = null) {
   const wrap = el("div", "blank");
   wrap.append(el("span", "blank-mark", "◌"));
   wrap.append(el("h3", "blank-title", title));
@@ -1334,6 +1385,13 @@ function blankState(title, copy, action, actionLabel = "重新加载") {
     button.addEventListener("click", action);
     wrap.append(button);
   }
+  if (secondary) {
+    const link = el("button", "blank-link", secondary.label);
+    link.type = "button";
+    if (secondary.title) link.title = secondary.title;
+    link.addEventListener("click", secondary.action);
+    wrap.append(link);
+  }
   return wrap;
 }
 
@@ -1341,9 +1399,9 @@ function errorNote(column, failed) {
   const note = el("div", "card-note");
   note.append(iconEl("alert"));
   note.append(
-    el("span", "card-note-text", failed.length === 1 ? `${failed[0].title} 暂时无法访问` : `${failed.length} 个来源暂时无法访问`)
+    el("span", "card-note-text", failed.length === 1 ? t("card.unreachableOne", { title: failed[0].title }) : t("card.unreachableMany", { n: failed.length }))
   );
-  const retry = el("button", "note-btn", "重试");
+  const retry = el("button", "note-btn", t("common.retry"));
   retry.type = "button";
   retry.addEventListener("click", () => {
     for (const source of failed) errors.delete(source.url);
@@ -1356,22 +1414,128 @@ function errorNote(column, failed) {
 function relativeTime(timestamp) {
   if (!timestamp) return "";
   const diff = Date.now() - timestamp;
-  if (diff < 60_000) return "刚刚";
-  if (diff < 60 * 60_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 24 * 60 * 60_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-  if (diff < 7 * 24 * 60 * 60_000) return `${Math.floor(diff / 86_400_000)} 天前`;
+  if (diff < 60_000) return t("date.justNow");
+  if (diff < 60 * 60_000) return t("date.minutesAgo", { n: Math.floor(diff / 60_000) });
+  if (diff < 24 * 60 * 60_000) return t("date.hoursAgo", { n: Math.floor(diff / 3_600_000) });
+  if (diff < 7 * 24 * 60 * 60_000) return t("date.daysAgo", { n: Math.floor(diff / 86_400_000) });
   const date = new Date(timestamp);
-  if (date.getFullYear() === new Date().getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日`;
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  const locale = LOCALE === "zh" ? "zh-CN" : "en-US";
+  return new Intl.DateTimeFormat(locale, {
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    month: LOCALE === "zh" ? "numeric" : "short",
+    day: "numeric",
+  }).format(date);
 }
 
 function friendlyError(error) {
-  if (error?.name === "AbortError") return "请求超时";
-  const message = String(error?.message || error || "加载失败");
+  if (error?.name === "AbortError") return t("error.timeout");
+  const message = String(error?.message || error || t("error.loadFailed"));
   const code = message.match(/HTTP\s+(\d+)/i);
-  if (code) return `来源返回 ${code[1]}`;
-  if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(message)) return "网络连接失败";
+  if (code) return t("error.sourceReturned", { code: code[1] });
+  if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(message)) return t("error.network");
   return message;
+}
+
+function originPattern(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return `${parsed.protocol}//${parsed.host}/*`;
+  } catch {
+    return "";
+  }
+}
+
+async function requestFeedAccess(urls) {
+  if (!permissionsApi) return true;
+  const origins = [...new Set(urls.map(originPattern).filter(Boolean))];
+  if (!origins.length) return true;
+  try {
+    // Call request() first: it must run inside the click's user gesture, and it
+    // resolves true immediately when the origins are already granted.
+    const granted = await permissionsApi.request({ origins });
+    if (granted) {
+      for (const origin of origins) missingAccess.delete(origin);
+    } else {
+      for (const origin of origins) missingAccess.add(origin);
+    }
+    return granted;
+  } catch {
+    return false;
+  }
+}
+
+async function auditFeedAccess() {
+  if (!permissionsApi?.contains) return;
+  const origins = [
+    ...new Set(
+      config.columns
+        .flatMap((column) => column.sources.map((source) => originPattern(source.url)))
+        .filter(Boolean)
+    ),
+  ];
+  const missing = new Set();
+  for (const origin of origins) {
+    try {
+      if (!(await permissionsApi.contains({ origins: [origin] }))) missing.add(origin);
+    } catch {
+      /* treat an unreadable grant as missing */
+    }
+  }
+  const changed =
+    missing.size !== missingAccess.size || [...missing].some((origin) => !missingAccess.has(origin));
+  if (!changed) return;
+  missingAccess = missing;
+  renderBoard();
+}
+
+async function grantFeedAccess(column, sources) {
+  const origins = [...new Set(sources.map((source) => originPattern(source.url)).filter(Boolean))];
+  if (!origins.length) return;
+  let granted = false;
+  try {
+    granted = await permissionsApi.request({ origins });
+  } catch {
+    granted = false;
+  }
+  for (const origin of origins) {
+    if (granted) missingAccess.delete(origin);
+    else missingAccess.add(origin);
+  }
+  renderBoard();
+  if (granted) refreshColumn(column, { force: true });
+}
+
+async function grantAllFeeds({ refresh = false } = {}) {
+  if (!permissionsApi) return false;
+  let granted = false;
+  try {
+    granted = await permissionsApi.request({ origins: ["https://*/*", "http://*/*"] });
+  } catch {
+    granted = false;
+  }
+  if (!granted) return false;
+  missingAccess = new Set();
+  renderBoard();
+  if (refresh) await refreshAll();
+  return true;
+}
+
+function accessNote(column, blocked) {
+  const note = el("div", "card-note access-note");
+  note.append(iconEl("alert"));
+  const hosts = [...new Set(blocked.map((source) => hostOf(source.url)))].filter(Boolean);
+  note.append(el("span", "card-note-text", t("card.needAccess", { hosts: hosts.join(", ") })));
+  const button = el("button", "note-btn", t("card.grant"));
+  button.type = "button";
+  button.addEventListener("click", () => grantFeedAccess(column, blocked));
+  note.append(button);
+  const all = el("button", "note-btn", t("card.grantAll"));
+  all.type = "button";
+  all.title = t("card.grantAllHint");
+  all.addEventListener("click", () => grantAllFeeds({ refresh: true }));
+  note.append(all);
+  return note;
 }
 
 function ensureSource(source, force = false) {
@@ -1384,8 +1548,12 @@ function ensureSource(source, force = false) {
   const task = (async () => {
     try {
       const data = await fetchFeed(source.url, source);
-      if (!Array.isArray(data.items) || !data.items.length) throw new Error("这个订阅源里还没有文章");
+      if (!Array.isArray(data.items) || !data.items.length) throw new Error(t("error.noArticles"));
       const entry = { ...data, at: Date.now() };
+      if (cache[source.url]) {
+        takeSnapshot();
+        revealUndo();
+      }
       cache[source.url] = entry;
       errors.delete(source.url);
       await saveCache(source.url, entry);
@@ -1413,14 +1581,50 @@ async function checkSource(source, token) {
   const startedAt = Date.now();
   try {
     const data = await fetchFeed(source.url, source);
-    if (!Array.isArray(data.items) || !data.items.length || token !== checkToken) return;
+    if (!Array.isArray(data.items) || !data.items.length || token !== checkToken) return null;
     const current = cache[source.url];
-    if (!current || (Number(current.at) || 0) > startedAt) return;
+    if (!current || (Number(current.at) || 0) > startedAt) return null;
     const entry = { ...data, at: Date.now() };
-    if (hasNewItems(current, entry)) pendingCache.set(source.url, entry);
+    return hasNewItems(current, entry) ? { url: source.url, entry } : null;
   } catch {
-    /* background checks are silent; cached content stays */
+    return null;
   }
+}
+
+function takeSnapshot() {
+  if (previousSnapshot) return;
+  previousSnapshot = { ...cache };
+}
+
+function revealUndo() {
+  if (previousSnapshot) undoBtn.hidden = false;
+}
+
+async function applyUpdates(entries) {
+  if (!entries.size) return;
+  takeSnapshot();
+  for (const [url, entry] of entries) {
+    cache[url] = entry;
+    errors.delete(url);
+  }
+  revealUndo();
+  await Promise.allSettled([...entries.keys()].map((url) => saveCache(url, cache[url])));
+  const columns = visibleColumns();
+  for (const column of columns) {
+    if (column.sources.some((source) => entries.has(source.url))) queuePaint(column);
+  }
+  renderUpdated();
+}
+
+function restoreSnapshot() {
+  if (!previousSnapshot) return;
+  for (const key of Object.keys(cache)) delete cache[key];
+  Object.assign(cache, previousSnapshot);
+  previousSnapshot = null;
+  undoBtn.hidden = true;
+  errors.clear();
+  renderBoard();
+  renderUpdated();
 }
 
 async function checkForUpdates() {
@@ -1428,8 +1632,6 @@ async function checkForUpdates() {
   if (!columns.length || checkingAll) return;
   const token = ++checkToken;
   checkingAll = true;
-  pendingCache.clear();
-  hideFresh();
   const checked = new Set();
   const jobs = [];
 
@@ -1452,55 +1654,19 @@ async function checkForUpdates() {
     }
   }
 
-  await Promise.allSettled(jobs);
+  const results = await Promise.allSettled(jobs);
   if (token !== checkToken) return;
   checkingAll = false;
-  renderUpdated();
-  if (pendingCache.size) showFresh();
-}
-
-function showFresh() {
-  refreshBtn.classList.add("has-new");
-  refreshBtn.title = "有新内容，点击刷新全部栏目与天气";
-  refreshBtn.setAttribute("aria-label", refreshBtn.title);
-}
-
-function hideFresh() {
-  refreshBtn.classList.remove("has-new");
-  refreshBtn.title = "刷新全部栏目与天气";
-  refreshBtn.setAttribute("aria-label", refreshBtn.title);
-}
-
-async function applyPending() {
-  if (!pendingCache.size) return;
-  checkToken += 1;
-  checkingAll = false;
-  const columns = visibleColumns();
-  const active = new Set(columns.flatMap((column) => column.sources.map((source) => source.url)));
-  const applied = new Set();
-  for (const [url, entry] of pendingCache) {
-    if (!active.has(url)) continue;
-    cache[url] = entry;
-    errors.delete(url);
-    applied.add(url);
+  const entries = new Map();
+  for (const result of results) {
+    if (result.status !== "fulfilled" || !result.value) continue;
+    entries.set(result.value.url, result.value.entry);
   }
-  pendingCache.clear();
-  hideFresh();
-  if (applied.size) {
-    await Promise.allSettled([...applied].map((url) => saveCache(url, cache[url])));
-  }
-  for (const column of columns) {
-    if (column.sources.some((source) => applied.has(source.url))) queuePaint(column);
-  }
-  renderUpdated();
-  if (config.weather) refreshWeather();
+  await applyUpdates(entries);
 }
 
 async function refreshColumn(column, { force = false } = {}) {
-  if (force) {
-    for (const source of column.sources) pendingCache.delete(source.url);
-    if (!pendingCache.size) hideFresh();
-  }
+  await requestFeedAccess(column.sources.map((source) => source.url));
   const jobs = column.sources.map((source) =>
     ensureSource(source, force)
       .catch(() => {})
@@ -1514,13 +1680,9 @@ async function refreshColumn(column, { force = false } = {}) {
 async function refreshAll() {
   const columns = visibleColumns();
   if (!columns.length) return;
-  if (pendingCache.size) {
-    await applyPending();
-    return;
-  }
+  await requestFeedAccess(columns.flatMap((column) => column.sources.map((source) => source.url)));
   checkToken += 1;
   checkingAll = false;
-  hideFresh();
   refreshBtn.disabled = true;
   refreshBtn.classList.add("is-busy");
   const jobs = columns.map((column) => refreshColumn(column, { force: true }));
@@ -1584,40 +1746,40 @@ function openCardMenu(anchor, column) {
     board.scrollLeft = scrollLeft;
   }
 
-  item("刷新这一栏", "refresh", () => {
+  item(t("refresh.column"), "refresh", () => {
     closeMenu();
     refreshColumn(column, { force: true });
   });
 
   item(
-    stacked ? "上移一位" : "向左移动",
+    t(stacked ? "menu.moveUp" : "menu.moveLeft"),
     stacked ? "chevronUp" : "chevronLeft",
     () => moveColumn(-1),
     "",
     index === 0
   );
   item(
-    stacked ? "下移一位" : "向右移动",
+    t(stacked ? "menu.moveDown" : "menu.moveRight"),
     stacked ? "chevronDown" : "chevronRight",
     () => moveColumn(1),
     "",
     index === config.columns.length - 1
   );
 
-  item("编辑栏目", "edit", () => {
+  item(t("menu.editColumn"), "edit", () => {
     closeMenu();
     openEditor(column);
   });
 
   let confirming = false;
   const remove = item(
-    "删除栏目",
+    t("menu.deleteColumn"),
     "trash",
     () => {
       if (!confirming) {
         confirming = true;
         remove.classList.add("is-confirming");
-        remove.lastElementChild.textContent = "再次点击确认";
+        remove.lastElementChild.textContent = t("menu.confirmDelete");
         return;
       }
       config.columns = config.columns.filter((item) => item.id !== column.id);
@@ -1654,71 +1816,72 @@ function openEditor(existing = null) {
   let selected = existing ? existing.sources.map((source) => ({ ...source })) : [];
   let view = existing?.view === "gallery" ? "gallery" : "list";
   let viewTouched = false;
-  let category = "全部";
+  let category = "all";
   let searchSeq = 0;
   let saving = false;
   let debounce = 0;
 
   const dialog = document.createElement("dialog");
   dialog.className = "editor";
-  dialog.setAttribute("aria-label", isEdit ? "编辑栏目" : "新建栏目");
+  dialog.setAttribute("aria-label", t(isEdit ? "editor.edit" : "editor.new"));
   dialog.innerHTML = `
     <div class="editor-shell">
       <header class="editor-head">
         <div>
-          <p class="eyebrow">${isEdit ? "编辑栏目" : "新建栏目"}</p>
-          <h2>${isEdit ? "调整这一栏" : "为自己编一栏"}</h2>
+          <p class="eyebrow">${t(isEdit ? "editor.edit" : "editor.new")}</p>
+          <h2>${t(isEdit ? "editor.editTitle" : "editor.newTitle")}</h2>
         </div>
-        <button class="icon-btn editor-close" type="button" aria-label="关闭"></button>
+        <button class="icon-btn editor-close" type="button" aria-label="${t("common.close")}"></button>
       </header>
-      ${atLimit ? `<div class="editor-limit" role="note"><strong>免费版最多显示 3 个栏目。</strong>${hiddenCount ? `当前配置另有 ${hiddenCount} 栏未显示。` : ""}你仍然可以导入或导出配置；新建栏目请点右上角钥匙解锁 Pro。</div>` : ""}
+      ${atLimit ? `<div class="editor-limit" role="note"><strong>${t("editor.limitStrong")}</strong>${hiddenCount ? t("editor.limitExtra", { n: hiddenCount }) : ""}${t("editor.limitBody")}</div>` : ""}
       <div class="editor-body">
         <aside class="editor-settings">
           <label class="field">
-            <span class="field-label">栏目名称</span>
-            <input class="title-input" type="text" maxlength="28" placeholder="留空自动命名" autocomplete="off">
+            <span class="field-label">${t("editor.name")}</span>
+            <input class="title-input" type="text" maxlength="28" placeholder="${t("editor.namePlaceholder")}" autocomplete="off">
           </label>
           <fieldset class="field layout-field">
-            <legend class="field-label">版式</legend>
+            <legend class="field-label">${t("editor.layout")}</legend>
             <div class="layout-options">
               <label class="layout-option">
                 <input type="radio" name="editor-view" value="list">
                 <span class="layout-preview preview-list" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="layout-name">列表</span>
+                <span class="layout-name">${t("editor.list")}</span>
               </label>
               <label class="layout-option">
                 <input type="radio" name="editor-view" value="gallery">
                 <span class="layout-preview preview-gallery" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                <span class="layout-name">画报</span>
+                <span class="layout-name">${t("editor.gallery")}</span>
               </label>
             </div>
           </fieldset>
           <div class="selected-head">
-            <span class="field-label">已选来源</span>
+            <span class="field-label">${t("editor.selected")}</span>
             <span class="selected-count">0</span>
           </div>
           <div class="selected-sources"></div>
-          <p class="editor-note">打开新标签页会保留上次缓存；发现新内容时右上角刷新按钮会提示，由你决定何时刷新。内容只缓存在本地。</p>
+          <p class="editor-note">${t("editor.note")}</p>
           <div class="editor-data">
-            <button class="data-link export-config" type="button">导出配置</button>
-            <button class="data-link import-config" type="button">导入配置</button>
+            <button class="data-link export-config" type="button">${t("editor.export")}</button>
+            <button class="data-link import-config" type="button">${t("editor.import")}</button>
+            <button class="data-link allow-all" type="button" title="${t("card.grantAllHint")}">${t("editor.allowAll")}</button>
             <input class="import-file" type="file" accept="application/json,.json" hidden>
           </div>
         </aside>
         <section class="source-panel">
           <div class="source-search">
             <span class="search-icon"></span>
-            <input class="search-input" type="search" placeholder="搜索来源，或粘贴 RSS 链接" autocomplete="off" spellcheck="false">
+            <input class="search-input" type="search" placeholder="${t("source.searchPlaceholder")}" autocomplete="off" spellcheck="false">
           </div>
-          <div class="source-cats" role="tablist" aria-label="来源分类"></div>
+          <div class="source-cats" role="tablist" aria-label="${t("editor.sourceCategories")}"></div>
           <div class="source-list"></div>
         </section>
       </div>
       <footer class="editor-foot">
         <p class="editor-hint" role="status"></p>
         <div class="editor-actions">
-          <button class="btn quiet cancel" type="button">取消</button>
-          <button class="btn primary save" type="button">${isEdit ? "保存栏目" : "创建栏目"}</button>
+          <button class="btn quiet cancel" type="button">${t("common.cancel")}</button>
+          <button class="btn primary save" type="button">${t(isEdit ? "editor.save" : "editor.create")}</button>
         </div>
       </footer>
     </div>`;
@@ -1732,8 +1895,8 @@ function openEditor(existing = null) {
   const saveBtn = dialog.querySelector(".save");
   if (atLimit) {
     saveBtn.disabled = true;
-    saveBtn.textContent = "免费版最多 3 栏";
-    saveBtn.title = "免费版最多 3 个栏目；升级 Pro 后可新建";
+    saveBtn.textContent = t("editor.freeLimit");
+    saveBtn.title = t("editor.freeLimitTitle");
   }
   const titleInput = dialog.querySelector(".title-input");
   const selectedEl = dialog.querySelector(".selected-sources");
@@ -1758,7 +1921,7 @@ function openEditor(existing = null) {
       if (!radio.checked) return;
       if (radio.value === "gallery" && !isPro() && !(isEdit && existing?.view === "gallery")) {
         syncView();
-        setHint("画报版式是 Pro 功能。点右上角钥匙解锁。", "error");
+        setHint(t("editor.galleryPro"), "error");
         return;
       }
       view = radio.value;
@@ -1788,6 +1951,13 @@ function openEditor(existing = null) {
   const exportBtn = dialog.querySelector(".export-config");
   const importBtn = dialog.querySelector(".import-config");
   const importFile = dialog.querySelector(".import-file");
+  const allowAllBtn = dialog.querySelector(".allow-all");
+
+  allowAllBtn.addEventListener("click", async () => {
+    const granted = await grantAllFeeds();
+    if (granted) setHint(t("editor.allowAllDone"), "ok");
+    else setHint(t("source.needAccess"), "error");
+  });
 
   exportBtn.addEventListener("click", () => {
     const payload = JSON.stringify({ app: "folio", version: 1, config }, null, 2);
@@ -1798,7 +1968,7 @@ function openEditor(existing = null) {
     link.download = "folio-config.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setHint("已导出当前配置。");
+    setHint(t("editor.exported"));
   });
 
   importBtn.addEventListener("click", () => importFile.click());
@@ -1807,7 +1977,7 @@ function openEditor(existing = null) {
     if (!file) return;
     importFile.value = "";
     if (file.size > 128 * 1024) {
-      setHint("配置文件过大。", "error");
+      setHint(t("editor.tooLarge"), "error");
       return;
     }
     try {
@@ -1819,11 +1989,9 @@ function openEditor(existing = null) {
         setHint(limitMessage, "error");
         return;
       }
-      if (!confirm("导入会替换所有栏目和设置，继续？")) return;
+      if (!confirm(t("editor.confirmImport"))) return;
       checkToken += 1;
       checkingAll = false;
-      pendingCache.clear();
-      hideFresh();
       next.updatedAt = Date.now();
       config = next;
       weatherCache = null;
@@ -1836,7 +2004,7 @@ function openEditor(existing = null) {
       for (const column of config.columns) refreshColumn(column, { force: true });
       dialog.close();
     } catch (error) {
-      setHint("配置文件无法解析。", "error");
+      setHint(t("editor.unparsable"), "error");
     }
   });
 
@@ -1881,7 +2049,7 @@ function openEditor(existing = null) {
     countEl.textContent = String(selected.length);
     selectedEl.replaceChildren();
     if (!selected.length) {
-      selectedEl.append(el("div", "selected-empty", "挑选来源，或粘贴一个 RSS 地址。"));
+      selectedEl.append(el("div", "selected-empty", t("source.pickOne")));
       return;
     }
     for (const source of selected) {
@@ -1890,7 +2058,7 @@ function openEditor(existing = null) {
       chip.append(el("span", "chip-name", source.title));
       const removeBtn = el("button", "chip-remove");
       removeBtn.type = "button";
-      removeBtn.setAttribute("aria-label", `移除 ${source.title}`);
+      removeBtn.setAttribute("aria-label", `${t("source.remove")} ${source.title}`);
       removeBtn.append(iconEl("close"));
       removeBtn.addEventListener("click", () => {
         selected = selected.filter((item) => item.url !== source.url);
@@ -1904,9 +2072,9 @@ function openEditor(existing = null) {
 
   function renderCats() {
     catsEl.replaceChildren();
-    const tabs = ["全部", ...CATEGORIES.filter((name) => SOURCES.some((source) => source.category === name))];
+    const tabs = ["all", ...CATEGORIES.filter((name) => SOURCES.some((source) => source.category === name))];
     for (const name of tabs) {
-      const tab = el("button", "cat-tab", name);
+      const tab = el("button", "cat-tab", name === "all" ? t("source.all") : categoryName(name));
       tab.type = "button";
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(name === category));
@@ -1932,7 +2100,8 @@ function openEditor(existing = null) {
 
     const text = el("span", "tile-text");
     text.append(el("span", "tile-title", source.title));
-    const meta = options.meta || [source.category, hostOf(source.site || source.url)].filter(Boolean).join(" · ");
+    const label = source.category === "custom" ? t("source.custom") : source.category === "search" ? t("source.search") : categoryName(source.category);
+    const meta = options.meta || [label, hostOf(source.site || source.url)].filter(Boolean).join(" · ");
     if (meta) text.append(el("span", "tile-meta", meta));
     tile.append(text);
     tile.append(iconEl("plus", "tile-action"));
@@ -1946,13 +2115,13 @@ function openEditor(existing = null) {
 
   function renderCatalog() {
     listEl.replaceChildren();
-    const pool = SOURCES.filter((source) => category === "全部" || source.category === category);
+    const pool = SOURCES.filter((source) => category === "all" || source.category === category);
     for (const source of pool) listEl.append(sourceTile(source));
   }
 
   function addResult(result) {
     if (isSelected(result.url)) {
-      setHint("这个来源已经在栏目里了。");
+      setHint(t("source.alreadyAdded"));
       return;
     }
     selected.push({
@@ -1961,12 +2130,12 @@ function openEditor(existing = null) {
       url: result.url,
       site: result.site || "",
       icon: result.icon || "",
-      category: result.category || "搜索",
+      category: result.category || "search",
       gallery: false,
     });
     renderSelected();
     updateTiles();
-    setHint(`已添加「${result.title || hostOf(result.url)}」`);
+    setHint(t("source.added", { title: result.title || hostOf(result.url) }));
   }
 
   function renderStatus(message, busy = false) {
@@ -1980,7 +2149,7 @@ function openEditor(existing = null) {
   function renderUrlCandidate(raw) {
     const url = normalizeFeedUrl(raw);
     if (!url) {
-      renderStatus("这看起来不是一个有效的 RSS 地址。");
+      renderStatus(t("source.invalidRss"));
       return;
     }
     listEl.replaceChildren();
@@ -1988,31 +2157,35 @@ function openEditor(existing = null) {
     tile.type = "button";
     tile.append(iconEl("link", "url-icon"));
     const text = el("span", "tile-text");
-    text.append(el("span", "tile-title", "添加这个 RSS 来源"));
+    text.append(el("span", "tile-title", t("source.addRss")));
     text.append(el("span", "tile-meta", url.replace(/^https?:\/\//, "")));
     tile.append(text);
     tile.append(iconEl("plus", "tile-action"));
     tile.addEventListener("click", () => addUrl(url));
     listEl.append(tile);
-    listEl.append(el("p", "source-hint", "仅支持公开可读的 RSS / Atom 地址。"));
+    listEl.append(el("p", "source-hint", t("source.onlyPublic")));
   }
 
   async function addUrl(url) {
     if (isSelected(url)) {
-      setHint("这个来源已经在栏目里了。");
+      setHint(t("source.alreadyAdded"));
+      return;
+    }
+    if (!(await requestFeedAccess([url]))) {
+      setHint(t("source.needAccess"), "error");
       return;
     }
     searchSeq += 1;
-    renderStatus(`正在读取 ${hostOf(url) || "订阅源"}…`, true);
+    renderStatus(t("source.reading", { host: hostOf(url) || t("source.feedFallback") }), true);
     try {
       const data = await fetchFeed(url, { title: hostOf(url), url });
       const source = {
         id: uid(),
-        title: data.title || hostOf(url) || "自定义来源",
+        title: data.title || hostOf(url) || t("source.customSource"),
         url,
         site: data.site || new URL(url).origin,
         icon: data.icon || "",
-        category: "自定义",
+        category: "custom",
         gallery: false,
       };
       cache[url] = { ...data, at: Date.now() };
@@ -2022,10 +2195,10 @@ function openEditor(existing = null) {
       searchInput.value = "";
       renderCats();
       renderCatalog();
-      setHint(`已添加「${source.title}」`);
+      setHint(t("source.added", { title: source.title }));
       updateTiles();
     } catch (error) {
-      setHint(`${friendlyError(error)}。请确认这是有效的 RSS / Atom 地址。`, "error");
+      setHint(`${friendlyError(error)}. ${t("source.invalidRss")}`, "error");
       renderUrlCandidate(url);
     }
   }
@@ -2040,12 +2213,12 @@ function openEditor(existing = null) {
       renderCatalog();
       return;
     }
-    renderStatus("正在搜索来源…", true);
+    renderStatus(t("source.searching"), true);
     try {
       const results = await searchFeeds(query);
       if (seq !== searchSeq || !dialog.isConnected) return;
       if (!results.length) {
-        renderStatus("没有找到合适的来源。可以直接粘贴 RSS 链接。");
+        renderStatus(t("source.noneFound"));
         return;
       }
       listEl.replaceChildren();
@@ -2056,7 +2229,7 @@ function openEditor(existing = null) {
       updateTiles();
     } catch {
       if (seq !== searchSeq || !dialog.isConnected) return;
-      renderStatus("搜索暂时不可用。可以直接粘贴 RSS 链接。");
+      renderStatus(t("source.searchUnavailable"));
     }
   }
 
@@ -2084,20 +2257,25 @@ function openEditor(existing = null) {
   async function save() {
     if (saving) return;
     if (!selected.length) {
-      setHint("请至少选择一个来源。", "error");
+      setHint(t("source.selectAtLeastOne"), "error");
       return;
     }
     if (!isPro() && view === "gallery" && !(isEdit && existing?.view === "gallery")) {
-      setHint("画报版式是 Pro 功能。点右上角钥匙解锁。", "error");
+      setHint(t("editor.galleryPro"), "error");
       return;
     }
     if (!isEdit && !isPro() && config.columns.length >= FREE_COLUMNS) {
-      setHint(`免费版最多 ${FREE_COLUMNS} 个栏目。点右上角钥匙解锁 Pro。`, "error");
+      setHint(t("pro.reasonColumns", { n: FREE_COLUMNS }), "error");
+      return;
+    }
+    const granted = await requestFeedAccess(selected.map((item) => item.url));
+    if (!granted) {
+      setHint(t("source.needAccess"), "error");
       return;
     }
     saving = true;
     saveBtn.disabled = true;
-    saveBtn.textContent = "正在保存…";
+    saveBtn.textContent = t("editor.saving");
     const title = titleInput.value.trim() || autoTitle(selected);
     const payload = { title, view, sources: selected.map((source) => ({ ...source })) };
 
@@ -2120,16 +2298,20 @@ function openEditor(existing = null) {
 function autoTitle(sources) {
   if (sources.length === 1) return sources[0].title;
   const categories = [...new Set(sources.map((source) => source.category))].filter(
-    (name) => name !== "搜索" && name !== "自定义"
+    (name) => name !== "search" && name !== "custom"
   );
-  if (categories.length === 1) return categories[0];
-  return "精选";
+  if (categories.length === 1) return categoryName(categories[0]);
+  return t("source.featured");
 }
 
 function formatCount(count) {
   if (!count) return "";
-  if (count >= 10_000) return `${(count / 10_000).toFixed(1).replace(".0", "")} 万订阅`;
-  return `${count.toLocaleString("zh-CN")} 订阅`;
+  if (LOCALE === "zh" && count >= 10_000) {
+    return t("source.subscribersShort", { count: (count / 10_000).toFixed(1).replace(".0", "") });
+  }
+  if (count >= 1_000_000) return t("source.subscribersShort", { count: (count / 1_000_000).toFixed(1).replace(".0", "") + "M" });
+  if (count >= 10_000) return t("source.subscribersShort", { count: Math.round(count / 1_000) + "k" });
+  return t("source.subscribers", { count: count.toLocaleString(LOCALE === "zh" ? "zh-CN" : "en-US") });
 }
 
 boot();

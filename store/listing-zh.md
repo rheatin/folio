@@ -28,11 +28,11 @@ Folio 把每次打开新标签页，变成一份为你排版的每日阅读。
 配置可随 Chrome 账号同步；文章与天气缓存只保存在当前设备。没有 Folio 账号，没有统计，没有广告。
 
 **免费与 Pro**
-免费版最多显示 3 个栏目；配置中超过 3 栏时会保留数据，但只显示前 3 栏。Folio Pro 为 US$0.99 一次性买断，解锁全部栏目和任意栏目画报版式；后续新增的 Pro 功能免费包含，不需要再次购买。一个 License 默认允许 3 次激活。
+免费版最多显示 3 个栏目；配置中超过 3 栏时会保留数据，但只显示前 3 栏。Folio Pro 免费发放，解锁全部栏目和任意栏目画报版式；后续新增的 Pro 功能也免费包含。
 
-Pro 通过 Dodo Payments 的外部 checkout 购买并邮件发送 License key。Chrome Web Store 不处理这笔付款。销售方是 rheatin，不是 Google。已购买用户在扩展右上角钥匙按钮中输入 key 激活。
+想要 License key，发邮件到 charone.in@gmail.com 说明称呼即可，会回复一个由 Dodo Payments 生成的专属 key。key 永不过期、可激活 3 次，激活时向 Dodo 校验，在扩展右上角钥匙按钮中输入即可。
 
-销售条款与退款政策：
+使用条款：
 https://github.com/rheatin/folio/blob/main/TERMS.md
 
 隐私政策：

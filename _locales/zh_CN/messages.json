@@ -1,0 +1,13 @@
+{
+  "extName": {
+    "message": "Folio — 每日阅读",
+    "description": "扩展名称，显示在 Chrome 和商店里。"
+  },
+  "extShortName": {
+    "message": "Folio"
+  },
+  "extDescription": {
+    "message": "一份为你排版的每日阅读新标签页。多栏目 RSS、画报网格、离线缓存，安静而好看。",
+    "description": "扩展描述，最多 132 个字符。"
+  }
+}

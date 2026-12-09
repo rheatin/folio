@@ -1,0 +1,13 @@
+{
+  "extName": {
+    "message": "Folio — Daily",
+    "description": "Extension name shown in Chrome and the store."
+  },
+  "extShortName": {
+    "message": "Folio"
+  },
+  "extDescription": {
+    "message": "A quiet daily reading new tab: multi-column RSS, gallery grids, offline cache.",
+    "description": "Extension description, max 132 characters."
+  }
+}

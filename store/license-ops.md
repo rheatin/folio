@@ -1,63 +1,49 @@
 # License key operations
 
-## There is no finite inventory to reserve
+Folio Pro keys are **free, Dodo Payments license keys**. The extension verifies them against Dodo's public License API on activation and on periodic validation. There is no Folio server and no private key in the extension.
 
-Dodo automatically generates and emails one key per purchased unit. You do **not** need to pre-buy or reserve a batch of keys for customers. There is no stock count that can run out.
+## How it works
 
-Create separate keys only for:
+- The extension calls `POST /licenses/activate` with `{ license_key, name }` and stores the returned activation ID.
+- On later launches it calls `POST /licenses/validate` with `{ license_key }`.
+- API base: `https://live.dodopayments.com` (live) or `https://test.dodopayments.com` (test).
+- A key is valid only in the environment that issued it: test keys do not validate against live, and live keys do not validate against test.
+- No key, customer record, or API key is stored in this repository.
 
-- your own Pro access;
-- Chrome Web Store reviewers;
-- giveaways or support replacements.
+## Issue a key for yourself or someone else
 
-Do not share one “master” key with everyone. Use one key per person, and keep the activation limit finite.
+Do this in the Dodo Payments dashboard or with the Dodo API (server-side API key only; never put it in the extension).
 
-## Automatic vs manual fulfillment
+1. Create or reuse a customer for the recipient's email.
+2. Create a license key attached to that customer and the live Folio Pro product.
+3. Send the key by email. No payment is required: set the price to zero or import the key manually.
 
-- **Automatic** (default): Dodo generates a key on each successful payment and emails it. This is what Folio uses.
-- **Manual**: Dodo creates a pending grant and you supply the key. Use this only if you have your own key inventory or want to review purchases before delivery.
+Free issuance still consumes the product's activation limit. Keep the limit at 3 unless there is a reason to change it.
 
-For Folio, stay on automatic fulfillment. Create extra keys through the API only for owner/reviewer use.
+## Test vs live
 
-## Create an owner or reviewer key in live mode
+- Test mode works before KYC approval, but its keys only validate against `test.dodopayments.com`.
+- A build pointed at test cannot take real payments and its keys stop working the moment the build switches to live.
+- Ship the store build with the live API base; generate live keys for everyone, including friends and reviewers.
 
-Dodo's public API supports importing an existing key with `POST /license_keys`. The key must be attached to a customer and a live product:
+## Revocation
 
-1. Create a live Dodo customer with the owner/reviewer email.
-2. Get the live Folio Pro product ID.
-3. Call `POST https://live.dodopayments.com/license_keys` with:
-   - `customer_id`
-   - `product_id`
-   - `key` (choose a unique string, e.g. `FOLIO-REVIEW-…`)
-   - `activations_limit` (5 for a reviewer; 3 for the owner, or unlimited if you prefer)
-   - omit `expires_at` for no expiry
-4. Store the key in a password manager. The API does not email imported keys.
+Disable or delete the key in the Dodo dashboard. The extension loses Pro status on the next validation (on activation, on launch, and when the tab reloads with a stored key).
 
-This creates a real key that Folio can activate against the live License API. It is not tied to a payment.
+## Reviewer key
 
-The Dodo API key is server-side only. Do not put it in the extension. The extension only calls the public `/licenses/activate` and `/licenses/validate` endpoints.
-
-## Suggested keys
-
-| Purpose | Activations | Expiry | Placement |
-| --- | --- | --- | --- |
-| Owner | 3–10 | Never | Password manager |
-| Chrome reviewer | 5 | Never | Chrome Web Store Test instructions only |
-| Giveaway/support | 1 | Never | One key per recipient |
-
-Do not commit any real key to GitHub, the store listing, screenshots, or the ZIP.
-
-## Refunds and revocation
-
-If a purchase is refunded, Dodo disables the key. You can also revoke a key in the Dodo dashboard or API. The extension keeps the user's local reading configuration; it only loses Pro status after the next validation.
+Generate a separate live key for `Chrome Reviewer` and paste it into the Chrome Web Store **Test instructions** tab only. See `reviewer-instructions.md`.
 
 ## Live checklist
 
 - [ ] Dodo live onboarding/KYC complete.
-- [ ] Live product created at US$0.99.
-- [ ] Live License Key entitlement attached, automatic fulfillment, 3 activations, no expiry.
-- [ ] Live checkout URL copied into `PRO.checkoutUrl`.
-- [ ] Live API base `https://live.dodopayments.com` in `PRO.apiBase`.
+- [ ] Live product created (free).
+- [ ] License Key entitlement attached with automatic or manual fulfillment, 3 activations, no expiry.
+- [ ] `PRO.apiBase` in `app.js` set to `https://live.dodopayments.com`.
 - [ ] Reviewer key created and pasted into the CWS Test instructions only.
 - [ ] Owner key saved privately.
-- [ ] Real purchase tested end to end.
+- [ ] Activation tested end to end in a packed build.
+
+## Legacy offline keys
+
+`tools/license.mjs` and the `FOLIO1` format belong to 1.3.x. Version 1.4.0 and later do not verify them. Keep the tool only while 1.3.x is still installed somewhere; do not issue new offline keys for a Dodo build.
