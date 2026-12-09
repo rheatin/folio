@@ -2065,6 +2065,17 @@ body.is-empty #add-top {
   font-size: 10px;
 }
 
+.license-buy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.license-buy .license-note {
+  margin: 0;
+}
+
 .license-reason {
   margin: 0;
   padding: 8px 10px;

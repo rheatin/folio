@@ -1,6 +1,6 @@
 # Chrome Web Store submission
 
-Status: **ready to upload.** Pro is free; license keys are issued and validated through Dodo Payments.
+Status: **ready to upload.** Pro is $0.99 one-time; license keys are issued and validated through Dodo Payments.
 
 ## Before uploading
 
@@ -109,8 +109,8 @@ Terms of sale URL:
 
 - Visibility: **Public**
 - Regions: **All regions**
-- Pricing: **Free**. Folio Pro is issued free of charge on request; no payment is taken in the extension.
-- The listing must clearly say that Pro is optional and that the free version works without payment.
+- Pricing: **Free to install**, with Folio Pro at **$0.99 one-time** via Dodo Payments.
+- The listing must clearly say that the free version works without a license and that Pro is a one-time $0.99 purchase.
 
 ## Likely review risks
 

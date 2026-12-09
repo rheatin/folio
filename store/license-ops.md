@@ -1,6 +1,6 @@
 # License key operations
 
-Folio Pro keys are **free, Dodo Payments license keys**. The extension verifies them against Dodo's public License API on activation and on periodic validation. There is no Folio server and no private key in the extension.
+Folio Pro keys are **Dodo Payments license keys for a $0.99 one-time product**. The extension verifies them against Dodo's public License API on activation and on periodic validation. There is no Folio server and no private key in the extension.
 
 ## How it works
 
@@ -16,7 +16,7 @@ Do this in the Dodo Payments dashboard or with the Dodo API (server-side API key
 
 1. Create or reuse a customer for the recipient's email.
 2. Create a license key attached to that customer and the live Folio Pro product.
-3. Send the key by email. No payment is required: set the price to zero or import the key manually.
+3. Send the key by email, or let automatic fulfillment email it after checkout.
 
 Free issuance still consumes the product's activation limit. Keep the limit at 3 unless there is a reason to change it.
 
@@ -37,7 +37,7 @@ Generate a separate live key for `Chrome Reviewer` and paste it into the Chrome 
 ## Live checklist
 
 - [ ] Dodo live onboarding/KYC complete.
-- [ ] Live product created (free).
+- [ ] Live product created at $0.99.
 - [ ] License Key entitlement attached with automatic or manual fulfillment, 3 activations, no expiry.
 - [ ] `PRO.apiBase` in `app.js` set to `https://live.dodopayments.com`.
 - [ ] Reviewer key created and pasted into the CWS Test instructions only.

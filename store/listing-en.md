@@ -27,10 +27,10 @@ Optionally allow location on first use to pick a city automatically, or search f
 **Local first**
 Configuration follows your Chrome account; articles and weather cache stay on this device. No Folio account, no analytics, no ads.
 
-**Free and Pro**
-The free version shows up to 3 columns; if your configuration has more, the data is kept and only the first 3 are shown. Folio Pro is free of charge and unlocks unlimited columns and gallery layout for any column. Future Pro features are included at no cost.
+**Pricing**
+The free version shows up to 3 columns; if your configuration has more, the data is kept and only the first 3 are shown. Folio Pro is $0.99 one-time and unlocks unlimited columns and gallery layout for any column. Future Pro features are included.
 
-Want a license key? Email charone.in@gmail.com with the name you would like and you will get a personal key issued through Dodo Payments. Keys never expire, allow 3 activations, and are checked with Dodo when you activate — just paste one into the key button at the top right.
+Buy Folio Pro from the key button at the top right. Checkout is handled by Dodo Payments, and your license key is emailed after purchase. Keys never expire, allow 3 activations, and are checked with Dodo when you activate.
 
 Terms of use:
 https://arvel.bond/terms.html

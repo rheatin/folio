@@ -23,6 +23,8 @@ const FREE_COLUMNS = 3;
 
 const PRO = {
   apiBase: "https://live.dodopayments.com",
+  price: "$0.99",
+  productUrl: "https://arvel.bond/#pricing",
 };
 const LICENSE_CONTACT = "charone.in@gmail.com";
 const TERMS_URL = "https://arvel.bond/terms.html";
@@ -869,8 +871,8 @@ function openLicenseDialog(reason = "") {
       </header>
       <div class="license-body">
         <div class="license-price">
-          <strong>${t("pro.free")}</strong>
-          <span>${t("pro.freeNote")}</span>
+          <strong>${PRO.price}</strong>
+          <span>${t("pro.priceNote")}</span>
         </div>
         ${reasonText ? `<p class="license-reason">${reasonText}</p>` : ""}
         <ul class="license-features">
@@ -878,6 +880,10 @@ function openLicenseDialog(reason = "") {
           <li>${t("pro.feature2")}</li>
           <li>${t("pro.feature3")}</li>
         </ul>
+        <div class="license-buy">
+          <a class="btn primary license-checkout" href="${PRO.productUrl}" target="_blank" rel="noopener noreferrer">${t("pro.buy")}</a>
+          <p class="license-note">${t("pro.buyNote")}</p>
+        </div>
         <p class="license-note license-request">${t("pro.requestBefore")} <a class="license-contact" href="mailto:${LICENSE_CONTACT}?subject=Folio%20Pro%20License%20key">${LICENSE_CONTACT}</a> ${t("pro.requestAfter")}</p>
         <div class="license-redeem" ${active ? "hidden" : ""}>
           <div class="license-divider"><span>${t("pro.redeem")}</span></div>

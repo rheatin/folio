@@ -8,7 +8,7 @@ Folio is developed and distributed by **rheatin** ("we", "us"). Google is not th
 
 ## Folio Pro
 
-- Price: **free of charge**. Folio Pro is issued on request, not sold.
+- Price: **$0.99 USD, one-time**. There is no subscription and no recurring charge.
 - Folio Pro unlocks unlimited columns and gallery layout. The free version remains usable without a license.
 - A license key does not expire and allows **3 activations**. It is verified with Dodo Payments when you activate it and when the extension validates it.
 - Future Pro features and updates are included for existing Pro users at no charge. We do not guarantee a specific release date or feature set.
@@ -16,11 +16,11 @@ Folio is developed and distributed by **rheatin** ("we", "us"). Google is not th
 
 ## Delivery
 
-License keys are issued through Dodo Payments and sent by email in reply to a request. Folio does not ship a physical product. If you do not receive a reply, check the spam folder and write again.
+Payment and license-key delivery are handled by Dodo Payments. After checkout, Dodo emails the key to the address entered at payment. Folio does not ship a physical product. If the email does not arrive, check the spam folder and write to <charone.in@gmail.com> with your Dodo receipt.
 
 ## Refunds
 
-Folio Pro is free, so there is nothing to refund. A key can be replaced if it stops working.
+If Pro does not work and we cannot resolve it, contact us within 14 days of purchase for a refund. There is no subscription to cancel. A key can be replaced if it stops working.
 
 ## License enforcement
 
