@@ -13,26 +13,21 @@ Static site for `https://arvel.bond`, used as the product website for Dodo Payme
 
 Dodo review looks for pricing, terms, privacy, refund/cancellation, and a contact route, all reachable from every page. Keep the footer links intact.
 
-## Deploy with Cloudflare Pages
+## Deploy to the VPS
 
-1. Push this repository to GitHub (already at `rheatin/folio`).
-2. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-3. Select `rheatin/folio`, framework preset **None**, build command empty, output directory `site`.
-4. Deploy. You get `folio-xxx.pages.dev`.
-5. **Custom domains** → add `arvel.bond` and `www.arvel.bond`, then point the domain's DNS at Cloudflare (nameservers or CNAME).
-
-Or deploy from the CLI without Git:
+The live site is served by nginx on the VPS (`195.245.229.172`), with Cloudflare proxying `arvel.bond` and terminating TLS.
 
 ```bash
-npx wrangler pages deploy site --project-name folio-site
+tar -C site -czf - . | ssh -i ~/.ssh/folio_deploy root@195.245.229.172 \
+  'tar -C /var/www/arvel.bond -xzf -'
+ssh -i ~/.ssh/folio_deploy root@195.245.229.172 'nginx -t && systemctl reload nginx'
 ```
 
-## Alternative hosts
+Port 443 on the VPS is used by xray, so nginx listens on 80 and Cloudflare handles HTTPS.
 
-- **Netlify**: drag the `site/` folder into the Netlify dashboard, then add `arvel.bond` under Domain management.
-- **Vercel**: `npx vercel site --prod`, then add the domain in Project → Settings → Domains.
+## GitHub Pages mirror
 
-Any host works as long as `https://arvel.bond/` serves this folder and the legal pages resolve.
+`.github/workflows/pages.yml` publishes `site/` to `https://rheatin.github.io/folio/` on every push that touches `site/`. It is a preview, not the canonical domain.
 
 ## Local preview
 
