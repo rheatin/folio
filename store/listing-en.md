@@ -19,7 +19,7 @@ Group the sources you care about into columns: visual, tech, world, reading, Chi
 Built for image-heavy sources: a lead image plus a two-column masonry grid, with titles on hover, so browsing stays uninterrupted. The free version keeps the default Visual gallery; Pro can switch any column to gallery.
 
 **Quiet and readable**
-Generous side margins, vertical scrolling inside each column, and horizontal paging when the page fills up. Follows the system light/dark preference, and you can switch manually. A new tab shows the local cache first; when new articles appear it does not replace content on its own — you click refresh to apply.
+Generous side margins, vertical scrolling inside each column, and horizontal paging when the page fills up. Follows the system light/dark preference, and you can switch manually. A new tab shows the local cache first and updates it in the background; if you were still reading, one click takes you back to the content from before the refresh.
 
 **Weather and source discovery**
 Optionally allow location on first use to pick a city automatically, or search for one manually. 28 curated sources built in, Feedly search, or paste any RSS / Atom address.
