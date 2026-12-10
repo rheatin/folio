@@ -26,6 +26,9 @@ const PRO = {
   price: "$0.99",
   productUrl: "https://arvel.bond/#pricing",
 };
+const LICENSE_PUBLIC_KEY =
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYS+V2EBR6uE+KL4UGjebtkDQwOMXSUEafTU96QYfwfowj3OBkz0yarIeqqwKvsSAnSvjrFbMNMykJKEfpKhh5Q==";
+const LICENSE_PREFIX = "FOLIO1";
 const LICENSE_CONTACT = "charone.in@gmail.com";
 const TERMS_URL = "https://arvel.bond/terms.html";
 
@@ -762,6 +765,66 @@ function applyLicenseUI() {
   proBtn.setAttribute("aria-label", proBtn.title);
 }
 
+function decodeBase64Url(text) {
+  const normalized = text.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+let licenseKeyPromise = null;
+
+function importLicenseKey() {
+  if (!licenseKeyPromise) {
+    licenseKeyPromise = crypto.subtle
+      .importKey(
+        "spki",
+        decodeBase64Url(LICENSE_PUBLIC_KEY),
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
+      )
+      .catch((error) => {
+        licenseKeyPromise = null;
+        throw error;
+      });
+  }
+  return licenseKeyPromise;
+}
+
+async function verifyOfflineLicense(rawKey) {
+  const parts = String(rawKey || "").trim().split(".");
+  if (parts.length !== 3 || parts[0] !== LICENSE_PREFIX) throw new Error(t("pro.failed"));
+  let payload;
+  let signature;
+  try {
+    payload = decodeBase64Url(parts[1]);
+    signature = decodeBase64Url(parts[2]);
+  } catch {
+    throw new Error(t("pro.failed"));
+  }
+  const publicKey = await importLicenseKey();
+  const valid = await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" },
+    publicKey,
+    signature,
+    payload,
+  );
+  if (!valid) throw new Error(t("pro.failed"));
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder().decode(payload));
+  } catch {
+    throw new Error(t("pro.failed"));
+  }
+  if (data?.v !== 1) throw new Error(t("pro.failed"));
+  return { name: String(data.name || "") };
+}
+
+const isOfflineKey = (key) => String(key || "").trim().startsWith(`${LICENSE_PREFIX}.`);
+
 async function licenseRequest(path, body) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
@@ -798,17 +861,30 @@ async function licenseRequest(path, body) {
 async function validateLicense() {
   if (!license.key) return false;
   const wasPro = isPro();
-  try {
-    const data = await licenseRequest("/licenses/validate", {
-      license_key: license.key,
-    });
-    license.status = data?.valid ? "active" : "free";
-    license.checkedAt = Date.now();
-  } catch (error) {
-    if (error.status >= 400 && error.status < 500) {
+  if (isOfflineKey(license.key)) {
+    try {
+      const { name } = await verifyOfflineLicense(license.key);
+      license.status = "active";
+      license.name = name;
+      license.checkedAt = Date.now();
+    } catch (error) {
       license.status = "free";
+      license.name = "";
+      console.warn("Folio: offline license check failed", error);
     }
-    console.warn("Folio: license check failed", error);
+  } else {
+    try {
+      const data = await licenseRequest("/licenses/validate", {
+        license_key: license.key,
+      });
+      license.status = data?.valid ? "active" : "free";
+      license.checkedAt = Date.now();
+    } catch (error) {
+      if (error.status >= 400 && error.status < 500) {
+        license.status = "free";
+      }
+      console.warn("Folio: license check failed", error);
+    }
   }
   await persistLicense();
   applyLicenseUI();
@@ -822,22 +898,27 @@ async function activateLicense(rawKey) {
   if (license.key === key && license.status === "active" && (await validateLicense())) {
     return license;
   }
-  const data = await licenseRequest("/licenses/activate", {
-    license_key: key,
-    name: "Folio on Chrome",
-  }).catch((error) => {
-    if (error.status === 0) throw error;
-    if (error.status >= 400 && error.status < 500) throw new Error(t("pro.failed"));
-    throw new Error(t("pro.server"));
-  });
   const wasPro = isPro();
-  license = {
-    key,
-    instanceId: String(data?.id || ""),
-    name: String(data?.name || data?.customer?.name || ""),
-    status: "active",
-    checkedAt: Date.now(),
-  };
+  if (isOfflineKey(key)) {
+    const { name } = await verifyOfflineLicense(key);
+    license = { key, instanceId: "", name, status: "active", checkedAt: Date.now() };
+  } else {
+    const data = await licenseRequest("/licenses/activate", {
+      license_key: key,
+      name: "Folio on Chrome",
+    }).catch((error) => {
+      if (error.status === 0) throw error;
+      if (error.status >= 400 && error.status < 500) throw new Error(t("pro.failed"));
+      throw new Error(t("pro.server"));
+    });
+    license = {
+      key,
+      instanceId: String(data?.id || ""),
+      name: String(data?.name || data?.customer?.name || ""),
+      status: "active",
+      checkedAt: Date.now(),
+    };
+  }
   await persistLicense();
   applyLicenseUI();
   if (!wasPro) {
