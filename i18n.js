@@ -148,8 +148,8 @@ const MESSAGES = {
     "card.grantAllHint": "Allow every site so new feeds load without asking again.",
     "access.bar": "{n} feed sites can't update without site access.",
     "access.bar.one": "1 feed site can't update without site access.",
-    "access.topbar": "{n} feed sites need access",
-    "access.topbar.one": "1 feed site needs access",
+    "access.topbar": "Missing site access: {n} feed sites can't update. Click to allow.",
+    "access.topbar.one": "Missing site access: 1 feed site can't update. Click to allow.",
 
     "menu.moveUp": "Move up",
     "menu.moveLeft": "Move left",
@@ -398,8 +398,8 @@ const MESSAGES = {
     "card.grantAllHint": "允许访问所有网站，以后添加订阅源不再询问。",
     "access.bar": "有 {n} 个订阅源缺少网站权限，暂时无法更新。",
     "access.bar.one": "有 1 个订阅源缺少网站权限，暂时无法更新。",
-    "access.topbar": "{n} 个订阅源需要授权",
-    "access.topbar.one": "1 个订阅源需要授权",
+    "access.topbar": "缺少网站权限：{n} 个订阅源无法更新，点击允许",
+    "access.topbar.one": "缺少网站权限：1 个订阅源无法更新，点击允许",
 
     "menu.moveUp": "上移一位",
     "menu.moveLeft": "向左移动",

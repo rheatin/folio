@@ -376,6 +376,10 @@ a {
 
 /* ---------- board ---------- */
 
+.access-btn {
+  color: var(--accent);
+}
+
 .access-bar {
   display: flex;
   align-items: center;

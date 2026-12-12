@@ -7,7 +7,7 @@ Status: **ready to upload.** Pro is $0.99 one-time; license keys are issued and 
 - [ ] Complete Chrome Web Store developer registration and publisher verification (the US$5 fee is already paid).
 - [x] Pro license flow uses Dodo Payments' public License API; no Folio server is involved.
 - [ ] Create the reviewer key in the live Dodo dashboard and paste it into the store Test instructions.
-- [x] Set the version to `1.6.0` for this store build.
+- [x] Set the version to `1.5.0` for this store build.
 - [ ] Test end to end: paste the reviewer key, reload, add a 4th column, switch a column to gallery, then clear `folio:license` and confirm the free tier.
 - [ ] Re-test free mode after clearing `folio:license`.
 - [ ] Build the ZIP without `dist/`, `store/`, `.git/`, and temporary files.
@@ -24,7 +24,7 @@ import os, zipfile
 include = ['manifest.json', 'newtab.html', 'styles.css', 'app.js', 'feed.js']
 for d in ('icons', 'fonts'):
     include += [os.path.join(d, f) for f in os.listdir(d)]
-with zipfile.ZipFile('dist/folio-1.2.0.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+with zipfile.ZipFile('dist/folio-1.5.0.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for rel in include:
         z.write(rel, rel)
 print('built')
@@ -34,7 +34,7 @@ PY
 ## Upload
 
 1. Open <https://chrome.google.com/webstore/devconsole>.
-2. **Add new item** → choose `dist/folio-1.2.0.zip` → upload.
+2. **Add new item** → choose `dist/folio-1.5.0.zip` → upload.
 3. Fill the left tabs:
    - **Store listing**: `listing-en.md` as the default language, then `listing-zh.md` under "Add language" → Chinese (Simplified)
    - **Privacy**: the answers below
