@@ -229,13 +229,28 @@ function pruneRead() {
   for (const url of urls.slice(0, urls.length - READ_LIMIT)) delete readState[url];
 }
 
+function readStateFromLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(READ_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
 function persistRead() {
-  clearTimeout(readSaveTimer);
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify(readState));
+  } catch {
+    // localStorage can be full; the chrome.storage mirror below still runs.
+  }
+  if (readSaveTimer) return;
   readSaveTimer = setTimeout(() => {
+    readSaveTimer = 0;
     writeLocal({ [READ_KEY]: readState }).catch((error) => {
       console.warn("Folio: could not save read state", error);
     });
-  }, 400);
+  }, 1000);
 }
 
 function markRead(url) {
@@ -248,6 +263,10 @@ function markRead(url) {
 function clearReadHistory() {
   readState = {};
   clearTimeout(readSaveTimer);
+  readSaveTimer = 0;
+  try {
+    localStorage.removeItem(READ_KEY);
+  } catch {}
   return writeLocal({ [READ_KEY]: {} }).catch((error) => {
     console.warn("Folio: could not clear read state", error);
   });
@@ -390,14 +409,14 @@ async function boot() {
   const cachedWeather = all[WEATHER_KEY];
   if (cachedWeather && Number.isFinite(cachedWeather.temperature)) weatherCache = cachedWeather;
 
-  const storedRead = all[READ_KEY];
-  if (storedRead && typeof storedRead === "object") {
-    for (const [url, at] of Object.entries(storedRead)) {
+  for (const source of [all[READ_KEY], readStateFromLocal()]) {
+    if (!source || typeof source !== "object") continue;
+    for (const [url, at] of Object.entries(source)) {
       const stamp = Number(at);
       if (typeof url === "string" && Number.isFinite(stamp)) readState[url] = stamp;
     }
-    pruneRead();
   }
+  pruneRead();
 
   await loadLicense();
   bindChrome();
@@ -492,15 +511,30 @@ function bindChrome() {
     const left = card.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft;
     board.scrollTo({ left: Math.max(0, left - 8), behavior: "smooth" });
   });
-  board.addEventListener("click", (event) => {
-    const link = event.target instanceof Element ? event.target.closest("a[data-read-url]") : null;
-    if (!link) return;
-    markRead(link.dataset.readUrl);
+  const readLink = (event) =>
+    event.target instanceof Element ? event.target.closest("a[data-read-url]") : null;
+  const hideReadItem = (link) => {
     if (!config.hideRead) return;
     const item = link.closest(".story, .hero, .gallery-hero, .gallery-tile");
     if (!item) return;
     item.classList.add("is-read");
     setTimeout(() => item.remove(), 260);
+  };
+  board.addEventListener("pointerdown", (event) => {
+    const link = readLink(event);
+    if (!link) return;
+    markRead(link.dataset.readUrl);
+    if (event.button <= 1) hideReadItem(link);
+  });
+  board.addEventListener("contextmenu", (event) => {
+    const link = readLink(event);
+    if (link) markRead(link.dataset.readUrl);
+  });
+  board.addEventListener("click", (event) => {
+    const link = readLink(event);
+    if (!link) return;
+    markRead(link.dataset.readUrl);
+    hideReadItem(link);
   });
   permissionsApi?.onAdded?.addListener(() => {
     auditFeedAccess();
