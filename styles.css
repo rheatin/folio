@@ -2250,15 +2250,6 @@ body.is-empty #add-top {
 /* ---------- responsive ---------- */
 
 @media (max-width: 1140px) {
-  body {
-    overflow: auto;
-  }
-
-  .page {
-    height: auto;
-    min-height: 100dvh;
-  }
-
   .topbar {
     grid-template-columns: 1fr auto;
     padding: 16px var(--pad) 14px;
@@ -2267,33 +2258,6 @@ body.is-empty #add-top {
   .dateline {
     display: none;
   }
-
-  .board {
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-    padding: 0 var(--pad) 28px;
-  }
-
-  /* Reliable right gutter at the end of horizontal scroll. */
-.board::after {
-    display: none;
-  }
-
-  .card {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    height: auto;
-  }
-
-  .card-body {
-    max-height: 70vh;
-    overscroll-behavior: auto;
-  }
-
-
 
   .empty-board {
     width: 100%;
