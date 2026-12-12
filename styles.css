@@ -1621,6 +1621,10 @@ body.is-empty #add-top {
   gap: 6px;
 }
 
+.hours-options {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .width-option {
   position: relative;
   display: flex;
@@ -2512,6 +2516,33 @@ body.is-empty #add-top {
   margin: 0;
   font-size: 11.5px;
   color: var(--muted);
+}
+
+:root[data-density="compact"] .story {
+  padding: 8px 6px;
+  gap: 9px;
+}
+
+:root[data-density="compact"] .story-title {
+  font-size: 15.5px;
+  -webkit-line-clamp: 2;
+}
+
+:root[data-density="compact"] .story-summary {
+  display: none;
+}
+
+:root[data-density="compact"] .thumb {
+  width: 74px;
+  height: 54px;
+}
+
+:root[data-density="compact"] .hero {
+  padding: 6px 6px 8px;
+}
+
+:root[data-density="compact"] .hero-media {
+  margin-bottom: 9px;
 }
 
 @media (max-width: 1140px) {

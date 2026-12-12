@@ -22,9 +22,11 @@ const ACCENTS = ["ember", "sage", "indigo", "rose", "slate"];
 const FONTS = ["editorial", "classic", "modern"];
 const CARD_WIDTHS = ["narrow", "standard", "wide"];
 const ITEM_COUNTS = [10, 20, 34];
+const DENSITIES = ["comfortable", "compact"];
+const CHECK_MINUTES = [5, 15, 30, 60];
+const HOUR_OPTIONS = [0, 6, 24, 72];
 const WEATHER_KEY = "folio:weather";
 const LICENSE_STORE_KEY = "folio:license";
-const CHECK_MIN_AGE = 5 * 60_000;
 const FREE_COLUMNS = 3;
 
 const PRO = {
@@ -307,6 +309,8 @@ function normalizeConfig(raw) {
   const accent = ACCENTS.includes(raw.accent) ? raw.accent : "ember";
   const font = FONTS.includes(raw.font) ? raw.font : "editorial";
   const itemCount = ITEM_COUNTS.includes(Number(raw.itemCount)) ? Number(raw.itemCount) : MAX_LIST;
+  const density = DENSITIES.includes(raw.density) ? raw.density : "comfortable";
+  const checkMinutes = CHECK_MINUTES.includes(Number(raw.checkMinutes)) ? Number(raw.checkMinutes) : 5;
   const hideRead = raw.hideRead === true;
   const prevWeather = normalizeWeather(raw.weather);
   const columns = Array.isArray(raw.columns)
@@ -325,6 +329,8 @@ function normalizeConfig(raw) {
           title: String(column.title || "").trim() || t("column.default", { n: index + 1 }),
           view: column.view === "gallery" ? "gallery" : "list",
           width: CARD_WIDTHS.includes(column.width) ? column.width : "standard",
+          hours: HOUR_OPTIONS.includes(Number(column.hours)) ? Number(column.hours) : 0,
+          filter: String(column.filter || "").trim().slice(0, 120),
           sources,
         };
       })
@@ -335,6 +341,8 @@ function normalizeConfig(raw) {
     accent,
     font,
     itemCount,
+    density,
+    checkMinutes,
     hideRead,
     weather: prevWeather,
     weatherAuto: raw.weatherAuto !== false,
@@ -350,6 +358,8 @@ function seedConfig() {
     accent: "ember",
     font: "editorial",
     itemCount: MAX_LIST,
+    density: "comfortable",
+    checkMinutes: 5,
     hideRead: false,
     weather: null,
     weatherAuto: true,
@@ -359,6 +369,8 @@ function seedConfig() {
       title: t(spec.titleKey),
       view: spec.view,
       width: "standard",
+      hours: 0,
+      filter: "",
       sources: spec.sourceIds
         .map((id) => sourceById(id))
         .filter(Boolean)
@@ -580,6 +592,7 @@ function toggleTheme() {
 function applyAppearance() {
   document.documentElement.dataset.accent = ACCENTS.includes(config.accent) ? config.accent : "ember";
   document.documentElement.dataset.font = FONTS.includes(config.font) ? config.font : "editorial";
+  document.documentElement.dataset.density = config.density === "compact" ? "compact" : "comfortable";
 }
 
 function renderBoard({ animate = false } = {}) {
@@ -1242,6 +1255,24 @@ function openAppearanceDialog() {
           </div>
         </section>
         <section class="appearance-group">
+          <span class="field-label">${t("appearance.density")}</span>
+          <div class="font-options" role="radiogroup" aria-label="${t("appearance.density")}">
+            ${DENSITIES.map(
+              (name) =>
+                `<button class="font-option" type="button" role="radio" aria-checked="false" data-density="${name}">${t(`density.${name}`)}</button>`
+            ).join("")}
+          </div>
+        </section>
+        <section class="appearance-group">
+          <span class="field-label">${t("appearance.interval")}</span>
+          <div class="count-options" role="radiogroup" aria-label="${t("appearance.interval")}">
+            ${CHECK_MINUTES.map(
+              (minutes) =>
+                `<button class="count-option" type="button" role="radio" aria-checked="false" data-minutes="${minutes}">${minutes} ${t("interval.unit")}</button>`
+            ).join("")}
+          </div>
+        </section>
+        <section class="appearance-group">
           <label class="read-toggle">
             <input type="checkbox" class="hide-read">
             <span>${t("appearance.hideRead")}</span>
@@ -1265,11 +1296,17 @@ function openAppearanceDialog() {
     for (const btn of dialog.querySelectorAll(".accent-swatch")) {
       btn.setAttribute("aria-checked", String(btn.dataset.accent === config.accent));
     }
-    for (const btn of dialog.querySelectorAll(".font-option")) {
+    for (const btn of dialog.querySelectorAll(".font-option[data-font]")) {
       btn.setAttribute("aria-checked", String(btn.dataset.font === config.font));
     }
-    for (const btn of dialog.querySelectorAll(".count-option")) {
+    for (const btn of dialog.querySelectorAll(".count-option[data-count]")) {
       btn.setAttribute("aria-checked", String(Number(btn.dataset.count) === Number(config.itemCount)));
+    }
+    for (const btn of dialog.querySelectorAll(".font-option[data-density]")) {
+      btn.setAttribute("aria-checked", String(btn.dataset.density === config.density));
+    }
+    for (const btn of dialog.querySelectorAll(".count-option[data-minutes]")) {
+      btn.setAttribute("aria-checked", String(Number(btn.dataset.minutes) === Number(config.checkMinutes)));
     }
     hideRead.checked = config.hideRead === true;
   };
@@ -1294,7 +1331,7 @@ function openAppearanceDialog() {
     });
   }
 
-  for (const btn of dialog.querySelectorAll(".font-option")) {
+  for (const btn of dialog.querySelectorAll(".font-option[data-font]")) {
     btn.addEventListener("click", () => {
       config.font = btn.dataset.font;
       applyAppearance();
@@ -1303,11 +1340,28 @@ function openAppearanceDialog() {
     });
   }
 
-  for (const btn of dialog.querySelectorAll(".count-option")) {
+  for (const btn of dialog.querySelectorAll(".count-option[data-count]")) {
     btn.addEventListener("click", () => {
       config.itemCount = Number(btn.dataset.count);
       saveConfig();
       renderBoard();
+      sync();
+    });
+  }
+
+  for (const btn of dialog.querySelectorAll(".font-option[data-density]")) {
+    btn.addEventListener("click", () => {
+      config.density = btn.dataset.density;
+      applyAppearance();
+      saveConfig();
+      sync();
+    });
+  }
+
+  for (const btn of dialog.querySelectorAll(".count-option[data-minutes]")) {
+    btn.addEventListener("click", () => {
+      config.checkMinutes = Number(btn.dataset.minutes);
+      saveConfig();
       sync();
     });
   }
@@ -1611,8 +1665,19 @@ function mergedItems(column) {
     }
   }
   items.sort((a, b) => (b.date || 0) - (a.date || 0));
-  if (config.hideRead) return items.filter((item) => !readState[item.link]);
-  return items;
+  const cutoff = column.hours ? Date.now() - column.hours * 3_600_000 : 0;
+  const needles = String(column.filter || "")
+    .toLowerCase()
+    .split(/[,，\n]/)
+    .map((word) => word.trim())
+    .filter(Boolean);
+  return items.filter((item) => {
+    if (cutoff && (item.date || 0) < cutoff) return false;
+    if (config.hideRead && readState[item.link]) return false;
+    if (!needles.length) return true;
+    const haystack = `${item.title || ""} ${item.summary || ""}`.toLowerCase();
+    return !needles.some((word) => haystack.includes(word));
+  });
 }
 
 function renderList(body, items) {
@@ -2035,7 +2100,7 @@ async function checkForUpdates() {
         continue;
       }
       const age = Date.now() - (Number(cache[source.url].at) || 0);
-      if (age < CHECK_MIN_AGE || checked.has(source.url)) continue;
+      if (age < config.checkMinutes * 60_000 || checked.has(source.url)) continue;
       checked.add(source.url);
       jobs.push(checkSource(source, token));
     }
@@ -2203,6 +2268,8 @@ function openEditor(existing = null) {
   let selected = existing ? existing.sources.map((source) => ({ ...source })) : [];
   let view = existing?.view === "gallery" ? "gallery" : "list";
   let width = CARD_WIDTHS.includes(existing?.width) ? existing.width : "standard";
+  let hours = HOUR_OPTIONS.includes(Number(existing?.hours)) ? Number(existing.hours) : 0;
+  let filter = String(existing?.filter || "");
   let viewTouched = false;
   let category = "all";
   let searchSeq = 0;
@@ -2260,6 +2327,19 @@ function openEditor(existing = null) {
               </label>
             </div>
           </fieldset>
+          <fieldset class="field hours-field">
+            <legend class="field-label">${t("editor.hours")}</legend>
+            <div class="width-options hours-options">
+              ${HOUR_OPTIONS.map(
+                (value) =>
+                  `<label class="width-option"><input type="radio" name="editor-hours" value="${value}"><span>${value ? t(`hours.${value}`) : t("hours.all")}</span></label>`
+              ).join("")}
+            </div>
+          </fieldset>
+          <label class="field">
+            <span class="field-label">${t("editor.filter")}</span>
+            <input class="filter-input" type="text" maxlength="120" placeholder="${t("editor.filterPlaceholder")}" autocomplete="off" spellcheck="false">
+          </label>
           <div class="selected-head">
             <span class="field-label">${t("editor.selected")}</span>
             <span class="selected-count">0</span>
@@ -2270,7 +2350,10 @@ function openEditor(existing = null) {
             <button class="data-link export-config" type="button">${t("editor.export")}</button>
             <button class="data-link import-config" type="button">${t("editor.import")}</button>
             <button class="data-link allow-all" type="button" title="${t("card.grantAllHint")}">${t("editor.allowAll")}</button>
+            <button class="data-link export-opml" type="button">${t("editor.opmlExport")}</button>
+            <button class="data-link import-opml" type="button">${t("editor.opmlImport")}</button>
             <input class="import-file" type="file" accept="application/json,.json" hidden>
+            <input class="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml" hidden>
           </div>
         </aside>
         <section class="source-panel">
@@ -2341,6 +2424,19 @@ function openEditor(existing = null) {
     });
   }
 
+  for (const radio of dialog.querySelectorAll('input[name="editor-hours"]')) {
+    radio.checked = Number(radio.value) === hours;
+    radio.addEventListener("change", () => {
+      if (radio.checked) hours = Number(radio.value);
+    });
+  }
+
+  const filterInput = dialog.querySelector(".filter-input");
+  filterInput.value = filter;
+  filterInput.addEventListener("input", () => {
+    filter = filterInput.value.trim().slice(0, 120);
+  });
+
   const close = () => dialog.close();
   closeBtn.addEventListener("click", close);
   cancelBtn.addEventListener("click", close);
@@ -2381,6 +2477,82 @@ function openEditor(existing = null) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setHint(t("editor.exported"));
+  });
+
+  const exportOpmlBtn = dialog.querySelector(".export-opml");
+  const importOpmlBtn = dialog.querySelector(".import-opml");
+  const opmlFile = dialog.querySelector(".opml-file");
+
+  exportOpmlBtn.addEventListener("click", () => {
+    const body = config.columns
+      .map((column) => {
+        const feeds = column.sources
+          .map(
+            (source) =>
+              `      <outline type="rss" text="${opmlEscape(source.title)}" title="${opmlEscape(source.title)}" xmlUrl="${opmlEscape(source.url)}"${source.site ? ` htmlUrl="${opmlEscape(source.site)}"` : ""}/>`
+          )
+          .join("\n");
+        return `    <outline text="${opmlEscape(column.title)}" title="${opmlEscape(column.title)}">\n${feeds}\n    </outline>`;
+      })
+      .join("\n");
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head>\n    <title>Folio</title>\n  </head>\n  <body>\n${body}\n  </body>\n</opml>\n`;
+    downloadText(xml, "text/xml", "folio-subscriptions.opml");
+    setHint(t("editor.opmlExported"));
+  });
+
+  importOpmlBtn.addEventListener("click", () => opmlFile.click());
+  opmlFile.addEventListener("change", async () => {
+    const file = opmlFile.files?.[0];
+    if (!file) return;
+    opmlFile.value = "";
+    if (file.size > 1024 * 1024) {
+      setHint(t("editor.tooLarge"), "error");
+      return;
+    }
+    try {
+      const doc = new DOMParser().parseFromString(await file.text(), "application/xml");
+      if (doc.querySelector("parsererror")) throw new Error("bad xml");
+      const seen = new Set();
+      const groups = new Map();
+      const order = [];
+      for (const feed of doc.querySelectorAll("outline")) {
+        if (!feed.getAttribute("xmlUrl")) continue;
+        const source = opmlSource(feed);
+        if (!source || seen.has(source.url)) continue;
+        seen.add(source.url);
+        let top = feed;
+        while (top.parentElement && top.parentElement.tagName.toLowerCase() !== "body") top = top.parentElement;
+        const key = top === feed ? "" : (top.getAttribute("title") || top.getAttribute("text") || "").trim();
+        if (!groups.has(key)) {
+          groups.set(key, []);
+          order.push(key);
+        }
+        groups.get(key).push(source);
+      }
+      if (!seen.size) {
+        setHint(t("editor.opmlEmpty"), "error");
+        return;
+      }
+      const columns = order.map((key) => ({
+        title: key || t("editor.opmlLoose"),
+        sources: groups.get(key),
+      }));
+      if (!isPro() && config.columns.length + columns.length > FREE_COLUMNS) {
+        setHint(t("pro.reasonColumns", { n: FREE_COLUMNS }), "error");
+        return;
+      }
+      if (!confirm(t("editor.confirmOpml", { n: seen.size }))) return;
+      const next = normalizeConfig({ ...config, columns: [...config.columns, ...columns] });
+      next.updatedAt = Date.now();
+      config = next;
+      await saveConfig();
+      renderBoard({ animate: true });
+      for (const column of config.columns.slice(-columns.length)) refreshColumn(column, { force: true });
+      setHint(t("editor.opmlDone", { n: seen.size }), "ok");
+      dialog.close();
+    } catch (error) {
+      setHint(t("editor.opmlFail"), "error");
+    }
   });
 
   importBtn.addEventListener("click", () => importFile.click());
@@ -2690,7 +2862,7 @@ function openEditor(existing = null) {
     saveBtn.disabled = true;
     saveBtn.textContent = t("editor.saving");
     const title = titleInput.value.trim() || autoTitle(selected);
-    const payload = { title, view, width, sources: selected.map((source) => ({ ...source })) };
+    const payload = { title, view, width, hours, filter, sources: selected.map((source) => ({ ...source })) };
 
     if (isEdit) Object.assign(existing, payload);
     else config.columns.push({ id: uid(), ...payload });
@@ -2706,6 +2878,38 @@ function openEditor(existing = null) {
   renderSelected();
   renderCatalog();
   requestAnimationFrame(() => titleInput.focus());
+}
+
+function downloadText(text, type, name) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const opmlEscape = (value) =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+function opmlSource(node) {
+  const url = normalizeFeedUrl(node.getAttribute("xmlUrl"));
+  if (!url) return null;
+  const title = (node.getAttribute("title") || node.getAttribute("text") || hostOf(url) || t("source.fallback")).trim();
+  return {
+    id: uid(),
+    title,
+    url,
+    site: node.getAttribute("htmlUrl") || "",
+    icon: "",
+    category: "custom",
+    gallery: false,
+  };
 }
 
 function autoTitle(sources) {
