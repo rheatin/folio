@@ -146,6 +146,8 @@ const MESSAGES = {
     "card.grant": "Allow and load",
     "card.grantAll": "Allow all sites",
     "card.grantAllHint": "Allow every site so new feeds load without asking again.",
+    "access.bar": "{n} feed sites can't update without site access.",
+    "access.bar.one": "1 feed site can't update without site access.",
 
     "menu.moveUp": "Move up",
     "menu.moveLeft": "Move left",
@@ -198,6 +200,7 @@ const MESSAGES = {
     "editor.import": "Import config",
     "editor.opmlExport": "Export OPML",
     "editor.opmlImport": "Import OPML",
+    "editor.data": "Data",
     "editor.opmlExported": "Subscriptions exported as OPML.",
     "editor.opmlDone": "Imported {n} feeds.",
     "editor.opmlEmpty": "No feeds found in that file.",
@@ -393,6 +396,8 @@ const MESSAGES = {
     "card.grant": "允许并加载",
     "card.grantAll": "允许所有网站",
     "card.grantAllHint": "允许访问所有网站，以后添加订阅源不再询问。",
+    "access.bar": "有 {n} 个订阅源缺少网站权限，暂时无法更新。",
+    "access.bar.one": "有 1 个订阅源缺少网站权限，暂时无法更新。",
 
     "menu.moveUp": "上移一位",
     "menu.moveLeft": "向左移动",
@@ -444,6 +449,7 @@ const MESSAGES = {
     "editor.import": "导入配置",
     "editor.opmlExport": "导出 OPML",
     "editor.opmlImport": "导入 OPML",
+    "editor.data": "数据",
     "editor.opmlExported": "已导出订阅为 OPML。",
     "editor.opmlDone": "已导入 {n} 个订阅。",
     "editor.opmlEmpty": "这个文件里没有可导入的订阅。",

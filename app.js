@@ -71,6 +71,10 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m-7 0v11m4-11v11M6 7l1 14h10l1-14" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
   alert:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4l8 15H4l8-15Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/><path d="M12 9v4m0 3v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  download:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  upload:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20V9m0 0 4 4m-4-4-4 4M5 4h14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   link:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
   chevronLeft:
@@ -115,6 +119,10 @@ const weatherBtn = document.querySelector("#weather");
 const weatherSep = document.querySelector("#weather-sep");
 const updatedEl = document.querySelector("#updated");
 const updatedSep = document.querySelector("#updated-sep");
+const accessBar = document.querySelector("#access-bar");
+const accessBarText = document.querySelector("#access-bar-text");
+const accessGrantBtn = document.querySelector("#access-grant");
+const accessGrantAllBtn = document.querySelector("#access-grant-all");
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
@@ -478,6 +486,13 @@ function bindChrome() {
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
+  if (accessBar) {
+    accessGrantBtn.textContent = t("card.grant");
+    accessGrantAllBtn.textContent = t("card.grantAll");
+    accessGrantAllBtn.title = t("card.grantAllHint");
+    accessGrantBtn.addEventListener("click", grantMissingAccess);
+    accessGrantAllBtn.addEventListener("click", () => grantAllFeeds({ refresh: true }));
+  }
   // Windows reports Shift+wheel on deltaX; use either axis and capture before card bodies see it.
   window.addEventListener(
     "wheel",
@@ -1898,6 +1913,41 @@ function originPattern(url) {
   }
 }
 
+async function hasOriginAccess(url) {
+  const pattern = originPattern(url);
+  if (!pattern || !permissionsApi?.contains) return true;
+  try {
+    if (await permissionsApi.contains({ origins: [pattern] })) return true;
+  } catch {
+    return true;
+  }
+  if (!missingAccess.has(pattern)) {
+    missingAccess.add(pattern);
+    scheduleAccessRender();
+  }
+  return false;
+}
+
+let accessRenderQueued = false;
+function scheduleAccessRender() {
+  if (accessRenderQueued) return;
+  accessRenderQueued = true;
+  requestAnimationFrame(() => {
+    accessRenderQueued = false;
+    renderAccessBar();
+    renderBoard();
+  });
+}
+
+function renderAccessBar() {
+  if (!accessBar) return;
+  const count = missingAccess.size;
+  accessBar.hidden = count === 0;
+  if (count) {
+    accessBarText.textContent = t(count === 1 ? "access.bar.one" : "access.bar", { n: count });
+  }
+}
+
 async function requestFeedAccess(urls) {
   if (!permissionsApi) return true;
   const origins = [...new Set(urls.map(originPattern).filter(Boolean))];
@@ -1938,6 +1988,7 @@ async function auditFeedAccess() {
     missing.size !== missingAccess.size || [...missing].some((origin) => !missingAccess.has(origin));
   if (!changed) return;
   missingAccess = missing;
+  renderAccessBar();
   renderBoard();
 }
 
@@ -1954,6 +2005,7 @@ async function grantFeedAccess(column, sources) {
     if (granted) missingAccess.delete(origin);
     else missingAccess.add(origin);
   }
+  renderAccessBar();
   renderBoard();
   if (granted) refreshColumn(column, { force: true });
 }
@@ -1968,9 +2020,25 @@ async function grantAllFeeds({ refresh = false } = {}) {
   }
   if (!granted) return false;
   missingAccess = new Set();
+  renderAccessBar();
   renderBoard();
   if (refresh) await refreshAll();
   return true;
+}
+
+async function grantMissingAccess() {
+  if (!permissionsApi || !missingAccess.size) return;
+  let granted = false;
+  try {
+    granted = await permissionsApi.request({ origins: [...missingAccess] });
+  } catch {
+    granted = false;
+  }
+  if (!granted) return;
+  missingAccess = new Set();
+  renderAccessBar();
+  renderBoard();
+  await refreshAll();
 }
 
 function accessNote(column, blocked) {
@@ -1999,6 +2067,7 @@ function ensureSource(source, force = false) {
   errors.delete(source.url);
   const task = (async () => {
     try {
+      if (!(await hasOriginAccess(source.url))) return cached ?? null;
       const data = await fetchFeed(source.url, source);
       if (!Array.isArray(data.items) || !data.items.length) throw new Error(t("error.noArticles"));
       const entry = { ...data, at: Date.now() };
@@ -2032,6 +2101,7 @@ function hasNewItems(cached, fresh) {
 async function checkSource(source, token) {
   const startedAt = Date.now();
   try {
+    if (!(await hasOriginAccess(source.url))) return null;
     const data = await fetchFeed(source.url, source);
     if (!Array.isArray(data.items) || !data.items.length || token !== checkToken) return null;
     const current = cache[source.url];
@@ -2347,11 +2417,14 @@ function openEditor(existing = null) {
           <div class="selected-sources"></div>
           <p class="editor-note">${t("editor.note")}</p>
           <div class="editor-data">
-            <button class="data-link export-config" type="button">${t("editor.export")}</button>
-            <button class="data-link import-config" type="button">${t("editor.import")}</button>
-            <button class="data-link allow-all" type="button" title="${t("card.grantAllHint")}">${t("editor.allowAll")}</button>
-            <button class="data-link export-opml" type="button">${t("editor.opmlExport")}</button>
-            <button class="data-link import-opml" type="button">${t("editor.opmlImport")}</button>
+            <span class="field-label data-label">${t("editor.data")}</span>
+            <div class="data-actions">
+              <button class="btn quiet data-btn export-config" type="button"><span class="icon">${ICONS.download}</span>${t("editor.export")}</button>
+              <button class="btn quiet data-btn import-config" type="button"><span class="icon">${ICONS.upload}</span>${t("editor.import")}</button>
+              <button class="btn quiet data-btn export-opml" type="button"><span class="icon">${ICONS.download}</span>${t("editor.opmlExport")}</button>
+              <button class="btn quiet data-btn import-opml" type="button"><span class="icon">${ICONS.upload}</span>${t("editor.opmlImport")}</button>
+              <button class="btn quiet data-btn allow-all" type="button" title="${t("card.grantAllHint")}"><span class="icon">${ICONS.link}</span>${t("editor.allowAll")}</button>
+            </div>
             <input class="import-file" type="file" accept="application/json,.json" hidden>
             <input class="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml" hidden>
           </div>
