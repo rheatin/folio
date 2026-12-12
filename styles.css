@@ -1653,12 +1653,19 @@ body.is-empty #add-top {
   background: var(--surface);
   font-family: var(--font-sans);
   font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
   color: var(--ink);
   outline: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   transition: border-color 0.2s, background-color 0.2s;
 }
 
 .filter-input::placeholder {
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
   color: var(--faint);
 }
 
