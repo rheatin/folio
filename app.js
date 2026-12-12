@@ -126,6 +126,7 @@ const accessBarText = document.querySelector("#access-bar-text");
 const accessGrantBtn = document.querySelector("#access-grant");
 const accessGrantAllBtn = document.querySelector("#access-grant-all");
 const accessBtn = document.querySelector("#access");
+let accessBadge = null;
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
@@ -483,7 +484,9 @@ function bindChrome() {
   proBtn.replaceChildren(iconEl("pro"));
   proBtn.addEventListener("click", () => openLicenseDialog());
   if (accessBtn) {
-    accessBtn.replaceChildren(iconEl("shield"));
+    accessBadge = el("span", "access-count");
+    accessBadge.hidden = true;
+    accessBtn.replaceChildren(iconEl("shield"), accessBadge);
     accessBtn.addEventListener("click", grantMissingAccess);
   }
   appearanceBtn.replaceChildren(iconEl("palette"));
@@ -1955,6 +1958,10 @@ function renderAccessBar() {
       accessBtn.title = label;
       accessBtn.setAttribute("aria-label", label);
     }
+  }
+  if (accessBadge) {
+    accessBadge.textContent = count > 9 ? "9+" : String(count);
+    accessBadge.hidden = count === 0;
   }
   if (!accessBar) return;
   accessBar.hidden = count === 0;
