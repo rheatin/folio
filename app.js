@@ -1084,11 +1084,12 @@ function openLicenseDialog(reason = "") {
       <header class="license-head">
         <div>
           <p class="eyebrow">Folio Pro</p>
-          <h2>${t("pro.headline")}</h2>
+          <h2>${active ? t("pro.activeHeadline") : t("pro.headline")}</h2>
         </div>
         <button class="icon-btn license-close" type="button" aria-label="${t("common.close")}"></button>
       </header>
       <div class="license-body">
+        <div class="license-offer">
         <div class="license-price">
           <strong>${PRO.price}</strong>
           <span>${t("pro.priceNote")}</span>
@@ -1104,6 +1105,7 @@ function openLicenseDialog(reason = "") {
           <p class="license-note">${t("pro.buyNote")}</p>
         </div>
         <p class="license-note license-request">${t("pro.requestBefore")} <a class="license-contact" href="mailto:${LICENSE_CONTACT}?subject=Folio%20Pro%20License%20key">${LICENSE_CONTACT}</a> ${t("pro.requestAfter")}</p>
+        </div>
         <div class="license-redeem" ${active ? "hidden" : ""}>
           <div class="license-divider"><span>${t("pro.redeem")}</span></div>
           <label class="field license-field">
@@ -1112,6 +1114,7 @@ function openLicenseDialog(reason = "") {
           </label>
           <button class="btn primary license-activate" type="button">${t("pro.activate")}</button>
         </div>
+        <button class="btn quiet license-switch" type="button" hidden>${t("pro.changeKey")}</button>
         <p class="license-status" role="status"></p>
         <p class="license-note">${t("pro.note")} <a class="license-terms" href="${TERMS_URL}" target="_blank" rel="noopener noreferrer">${t("pro.noteHere")}</a>${t("pro.noteEnd")}</p>
       </div>
@@ -1127,6 +1130,9 @@ function openLicenseDialog(reason = "") {
   const activateBtn = dialog.querySelector(".license-activate");
   const status = dialog.querySelector(".license-status");
   const reasonEl = dialog.querySelector(".license-reason");
+  const offer = dialog.querySelector(".license-offer");
+  const switchBtn = dialog.querySelector(".license-switch");
+  const headline = dialog.querySelector(".license-head h2");
 
   closeBtn.append(iconEl("close"));
   const close = () => dialog.close();
@@ -1148,8 +1154,19 @@ function openLicenseDialog(reason = "") {
   if (active) {
     setStatus(t("pro.activated"));
     if (reasonEl) reasonEl.hidden = true;
+    offer.hidden = true;
+    switchBtn.hidden = false;
     input.disabled = true;
   }
+
+  switchBtn.addEventListener("click", () => {
+    switchBtn.hidden = true;
+    redeem.hidden = false;
+    input.disabled = false;
+    input.value = "";
+    setStatus("");
+    input.focus();
+  });
 
   activateBtn.addEventListener("click", async () => {
     if (!input.value.trim()) {
@@ -1164,7 +1181,10 @@ function openLicenseDialog(reason = "") {
       await activateLicense(input.value);
       setStatus(t("pro.activated"), "ok");
       if (reasonEl) reasonEl.hidden = true;
+      offer.hidden = true;
       redeem.hidden = true;
+      switchBtn.hidden = false;
+      if (headline) headline.textContent = t("pro.activeHeadline");
       applyLicenseUI();
     } catch (error) {
       setStatus(error?.message || t("pro.failed"), "error");

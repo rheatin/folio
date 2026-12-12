@@ -2222,6 +2222,15 @@ body.is-empty #add-top {
   display: none;
 }
 
+.license-switch {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.license-switch[hidden] {
+  display: none;
+}
+
 .license-divider {
   display: flex;
   align-items: center;
