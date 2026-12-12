@@ -2390,6 +2390,7 @@ function openEditor(existing = null) {
       await writeLocal({ [WEATHER_KEY]: null });
       await saveConfig();
       applyTheme();
+      applyAppearance();
       renderBoard({ animate: true });
       renderWeather();
       if (config.weather) refreshWeather();
