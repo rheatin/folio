@@ -148,6 +148,11 @@ const MESSAGES = {
     "card.grantAllHint": "Allow every site so new feeds load without asking again.",
     "access.bar": "{n} feed sites can't update without site access.",
     "access.bar.one": "1 feed site can't update without site access.",
+    "access.section": "Site access",
+    "access.granted": "Every configured feed site is allowed.",
+    "access.missing": "{n} site(s) still need access.",
+    "access.requesting": "Asking Chrome for permission…",
+    "access.denied": "Permission was not granted.",
 
     "menu.moveUp": "Move up",
     "menu.moveLeft": "Move left",
@@ -398,6 +403,11 @@ const MESSAGES = {
     "card.grantAllHint": "允许访问所有网站，以后添加订阅源不再询问。",
     "access.bar": "有 {n} 个订阅源缺少网站权限，暂时无法更新。",
     "access.bar.one": "有 1 个订阅源缺少网站权限，暂时无法更新。",
+    "access.section": "网站权限",
+    "access.granted": "所有已配置的订阅源网站都已授权。",
+    "access.missing": "还有 {n} 个网站未授权。",
+    "access.requesting": "正在向 Chrome 请求权限…",
+    "access.denied": "未获得权限。",
 
     "menu.moveUp": "上移一位",
     "menu.moveLeft": "向左移动",

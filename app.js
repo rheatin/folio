@@ -1288,6 +1288,13 @@ function openAppearanceDialog() {
           </div>
         </section>
         <section class="appearance-group">
+          <span class="field-label">${t("access.section")}</span>
+          <p class="access-hint" role="status"></p>
+          <div class="data-actions">
+            <button class="btn quiet data-btn allow-all-sites" type="button"><span class="icon">${ICONS.link}</span>${t("card.grantAll")}</button>
+          </div>
+        </section>
+        <section class="appearance-group">
           <label class="read-toggle">
             <input type="checkbox" class="hide-read">
             <span>${t("appearance.hideRead")}</span>
@@ -1306,6 +1313,8 @@ function openAppearanceDialog() {
   const hideRead = dialog.querySelector(".hide-read");
   const hint = dialog.querySelector(".appearance-hint");
   const clearBtn = dialog.querySelector(".clear-read");
+  const accessBtn = dialog.querySelector(".allow-all-sites");
+  const accessHint = dialog.querySelector(".access-hint");
 
   const sync = () => {
     for (const btn of dialog.querySelectorAll(".accent-swatch")) {
@@ -1325,6 +1334,18 @@ function openAppearanceDialog() {
     }
     hideRead.checked = config.hideRead === true;
   };
+
+  const syncAccess = () => {
+    const count = missingAccess.size;
+    accessHint.textContent = count ? t("access.missing", { n: count }) : t("access.granted");
+  };
+  accessBtn.addEventListener("click", async () => {
+    accessHint.textContent = t("access.requesting");
+    const granted = await grantAllFeeds({ refresh: true });
+    if (!granted) accessHint.textContent = t("access.denied");
+    else syncAccess();
+  });
+  syncAccess();
 
   closeBtn.append(iconEl("close"));
   const close = () => dialog.close();
