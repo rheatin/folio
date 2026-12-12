@@ -403,6 +403,43 @@ a {
   display: none;
 }
 
+.access-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -6px;
+  z-index: 70;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 32px));
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-align: right;
+  white-space: normal;
+  box-shadow: 0 12px 26px -16px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: translateY(-3px);
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.access-btn:hover::after,
+.access-btn:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.access-btn[hidden]::after {
+  display: none;
+}
+
 .access-bar {
   display: flex;
   align-items: center;

@@ -1955,8 +1955,10 @@ function renderAccessBar() {
     accessBtn.hidden = count === 0;
     if (count) {
       const label = t(count === 1 ? "access.topbar.one" : "access.topbar", { n: count });
-      accessBtn.title = label;
+      accessBtn.dataset.tip = label;
       accessBtn.setAttribute("aria-label", label);
+    } else {
+      delete accessBtn.dataset.tip;
     }
   }
   if (accessBadge) {
