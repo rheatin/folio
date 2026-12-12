@@ -1645,6 +1645,28 @@ body.is-empty #add-top {
   color: var(--faint);
 }
 
+.filter-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.filter-input::placeholder {
+  color: var(--faint);
+}
+
+.filter-input:focus {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
 .title-input:focus {
   border-color: var(--accent);
 }
@@ -1812,12 +1834,14 @@ body.is-empty #add-top {
 
 .selected-empty {
   width: 100%;
-  padding: 11px;
-  border: 1px dashed var(--line);
+  padding: 12px 10px;
+  border: 1px dashed var(--line-soft);
   border-radius: 10px;
+  background: var(--surface);
   font-size: 10.5px;
   line-height: 1.55;
   color: var(--faint);
+  text-align: center;
 }
 
 .editor-note {
