@@ -75,6 +75,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   upload:
     '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20V9m0 0 4 4m-4-4-4 4M5 4h14" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shield:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3l7 3v6c0 4.2-2.9 7.2-7 9-4.1-1.8-7-4.8-7-9V6l7-3Z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>',
   link:
     '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
   chevronLeft:
@@ -123,6 +125,7 @@ const accessBar = document.querySelector("#access-bar");
 const accessBarText = document.querySelector("#access-bar-text");
 const accessGrantBtn = document.querySelector("#access-grant");
 const accessGrantAllBtn = document.querySelector("#access-grant-all");
+const accessBtn = document.querySelector("#access");
 
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
@@ -479,6 +482,10 @@ function bindChrome() {
   themeBtn.addEventListener("click", toggleTheme);
   proBtn.replaceChildren(iconEl("pro"));
   proBtn.addEventListener("click", () => openLicenseDialog());
+  if (accessBtn) {
+    accessBtn.replaceChildren(iconEl("shield"));
+    accessBtn.addEventListener("click", grantMissingAccess);
+  }
   appearanceBtn.replaceChildren(iconEl("palette"));
   appearanceBtn.title = t("appearance.open");
   appearanceBtn.setAttribute("aria-label", t("appearance.open"));
@@ -1288,13 +1295,6 @@ function openAppearanceDialog() {
           </div>
         </section>
         <section class="appearance-group">
-          <span class="field-label">${t("access.section")}</span>
-          <p class="access-hint" role="status"></p>
-          <div class="data-actions">
-            <button class="btn quiet data-btn allow-all-sites" type="button"><span class="icon">${ICONS.link}</span>${t("card.grantAll")}</button>
-          </div>
-        </section>
-        <section class="appearance-group">
           <label class="read-toggle">
             <input type="checkbox" class="hide-read">
             <span>${t("appearance.hideRead")}</span>
@@ -1313,8 +1313,6 @@ function openAppearanceDialog() {
   const hideRead = dialog.querySelector(".hide-read");
   const hint = dialog.querySelector(".appearance-hint");
   const clearBtn = dialog.querySelector(".clear-read");
-  const accessBtn = dialog.querySelector(".allow-all-sites");
-  const accessHint = dialog.querySelector(".access-hint");
 
   const sync = () => {
     for (const btn of dialog.querySelectorAll(".accent-swatch")) {
@@ -1334,18 +1332,6 @@ function openAppearanceDialog() {
     }
     hideRead.checked = config.hideRead === true;
   };
-
-  const syncAccess = () => {
-    const count = missingAccess.size;
-    accessHint.textContent = count ? t("access.missing", { n: count }) : t("access.granted");
-  };
-  accessBtn.addEventListener("click", async () => {
-    accessHint.textContent = t("access.requesting");
-    const granted = await grantAllFeeds({ refresh: true });
-    if (!granted) accessHint.textContent = t("access.denied");
-    else syncAccess();
-  });
-  syncAccess();
 
   closeBtn.append(iconEl("close"));
   const close = () => dialog.close();
@@ -1961,8 +1947,16 @@ function scheduleAccessRender() {
 }
 
 function renderAccessBar() {
-  if (!accessBar) return;
   const count = missingAccess.size;
+  if (accessBtn) {
+    accessBtn.hidden = count === 0;
+    if (count) {
+      const label = t(count === 1 ? "access.topbar.one" : "access.topbar", { n: count });
+      accessBtn.title = label;
+      accessBtn.setAttribute("aria-label", label);
+    }
+  }
+  if (!accessBar) return;
   accessBar.hidden = count === 0;
   if (count) {
     accessBarText.textContent = t(count === 1 ? "access.bar.one" : "access.bar", { n: count });
@@ -2444,7 +2438,6 @@ function openEditor(existing = null) {
               <button class="btn quiet data-btn import-config" type="button"><span class="icon">${ICONS.upload}</span>${t("editor.import")}</button>
               <button class="btn quiet data-btn export-opml" type="button"><span class="icon">${ICONS.download}</span>${t("editor.opmlExport")}</button>
               <button class="btn quiet data-btn import-opml" type="button"><span class="icon">${ICONS.upload}</span>${t("editor.opmlImport")}</button>
-              <button class="btn quiet data-btn allow-all" type="button" title="${t("card.grantAllHint")}"><span class="icon">${ICONS.link}</span>${t("editor.allowAll")}</button>
             </div>
             <input class="import-file" type="file" accept="application/json,.json" hidden>
             <input class="opml-file" type="file" accept=".opml,.xml,text/xml,application/xml" hidden>
@@ -2553,13 +2546,6 @@ function openEditor(existing = null) {
   const exportBtn = dialog.querySelector(".export-config");
   const importBtn = dialog.querySelector(".import-config");
   const importFile = dialog.querySelector(".import-file");
-  const allowAllBtn = dialog.querySelector(".allow-all");
-
-  allowAllBtn.addEventListener("click", async () => {
-    const granted = await grantAllFeeds();
-    if (granted) setHint(t("editor.allowAllDone"), "ok");
-    else setHint(t("source.needAccess"), "error");
-  });
 
   exportBtn.addEventListener("click", () => {
     const payload = JSON.stringify({ app: "folio", version: 1, config }, null, 2);
