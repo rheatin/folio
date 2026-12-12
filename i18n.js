@@ -150,6 +150,7 @@ const MESSAGES = {
     "access.bar.one": "1 feed site can't update without site access.",
     "access.topbar": "Missing site access: {n} feed sites can't update. Click to allow.",
     "access.topbar.one": "Missing site access: 1 feed site can't update. Click to allow.",
+    "access.topbar.none": "All feed sites are allowed.",
 
     "menu.moveUp": "Move up",
     "menu.moveLeft": "Move left",
@@ -400,6 +401,7 @@ const MESSAGES = {
     "access.bar.one": "有 1 个订阅源缺少网站权限，暂时无法更新。",
     "access.topbar": "缺少网站权限：{n} 个订阅源无法更新，点击允许",
     "access.topbar.one": "缺少网站权限：1 个订阅源无法更新，点击允许",
+    "access.topbar.none": "所有订阅源的网站权限都已授权",
 
     "menu.moveUp": "上移一位",
     "menu.moveLeft": "向左移动",

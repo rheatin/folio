@@ -1952,14 +1952,13 @@ function scheduleAccessRender() {
 function renderAccessBar() {
   const count = missingAccess.size;
   if (accessBtn) {
-    accessBtn.hidden = count === 0;
-    if (count) {
-      const label = t(count === 1 ? "access.topbar.one" : "access.topbar", { n: count });
-      accessBtn.dataset.tip = label;
-      accessBtn.setAttribute("aria-label", label);
-    } else {
-      delete accessBtn.dataset.tip;
-    }
+    accessBtn.hidden = false;
+    accessBtn.classList.toggle("is-ok", count === 0);
+    const label = count
+      ? t(count === 1 ? "access.topbar.one" : "access.topbar", { n: count })
+      : t("access.topbar.none");
+    accessBtn.dataset.tip = label;
+    accessBtn.setAttribute("aria-label", label);
   }
   if (accessBadge) {
     accessBadge.textContent = count > 9 ? "9+" : String(count);
@@ -2010,10 +2009,9 @@ async function auditFeedAccess() {
   }
   const changed =
     missing.size !== missingAccess.size || [...missing].some((origin) => !missingAccess.has(origin));
-  if (!changed) return;
   missingAccess = missing;
   renderAccessBar();
-  renderBoard();
+  if (changed) renderBoard();
 }
 
 async function grantFeedAccess(column, sources) {
