@@ -16,6 +16,12 @@ const CONFIG_KEY = "folio:config";
 const CACHE_PREFIX = "folio:cache:";
 const MAX_LIST = 34;
 const MAX_GALLERY = 24;
+const READ_KEY = "folio:read";
+const READ_LIMIT = 3000;
+const ACCENTS = ["ember", "sage", "indigo", "rose", "slate"];
+const FONTS = ["editorial", "classic", "modern"];
+const CARD_WIDTHS = ["narrow", "standard", "wide"];
+const ITEM_COUNTS = [10, 20, 34];
 const WEATHER_KEY = "folio:weather";
 const LICENSE_STORE_KEY = "folio:license";
 const CHECK_MIN_AGE = 5 * 60_000;
@@ -43,6 +49,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10l1.4 1.4m0-12.8l-1.4 1.4m-10 10L5.6 18.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   moon:
     '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.6 8.6 0 1 0 10.6 10.6Z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
+  palette:
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.6a2.4 2.4 0 0 0 0-4.8H12a2 2 0 0 1 0-4h3.2A5.8 5.8 0 0 0 21 6.4 9 9 0 0 0 12 3Z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/><circle cx="7.6" cy="11.4" r="1.1" fill="currentColor"/><circle cx="9.6" cy="7.6" r="1.1" fill="currentColor"/><circle cx="14" cy="6.8" r="1.1" fill="currentColor"/></svg>',
   more:
     '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/></svg>',
   close:
@@ -94,6 +102,7 @@ const ICONS = {
 const board = document.querySelector("#board");
 const refreshBtn = document.querySelector("#refresh");
 const undoBtn = document.querySelector("#undo");
+const appearanceBtn = document.querySelector("#appearance");
 const themeBtn = document.querySelector("#theme");
 const proBtn = document.querySelector("#pro");
 const addTopBtn = document.querySelector("#add-top");
@@ -108,6 +117,8 @@ const updatedSep = document.querySelector("#updated-sep");
 let config = { version: 1, theme: "auto", columns: [] };
 const cache = {};
 let previousSnapshot = null;
+let readState = {};
+let readSaveTimer = 0;
 const errors = new Map();
 const loading = new Set();
 let missingAccess = new Set();
@@ -211,6 +222,37 @@ function saveCache(url, entry) {
   });
 }
 
+function pruneRead() {
+  const urls = Object.keys(readState);
+  if (urls.length <= READ_LIMIT) return;
+  urls.sort((a, b) => readState[a] - readState[b]);
+  for (const url of urls.slice(0, urls.length - READ_LIMIT)) delete readState[url];
+}
+
+function persistRead() {
+  clearTimeout(readSaveTimer);
+  readSaveTimer = setTimeout(() => {
+    writeLocal({ [READ_KEY]: readState }).catch((error) => {
+      console.warn("Folio: could not save read state", error);
+    });
+  }, 400);
+}
+
+function markRead(url) {
+  if (!url) return;
+  readState[url] = Date.now();
+  pruneRead();
+  persistRead();
+}
+
+function clearReadHistory() {
+  readState = {};
+  clearTimeout(readSaveTimer);
+  return writeLocal({ [READ_KEY]: {} }).catch((error) => {
+    console.warn("Folio: could not clear read state", error);
+  });
+}
+
 function normalizeSource(source) {
   if (!source || typeof source !== "object") return null;
   const url = normalizeFeedUrl(source.url);
@@ -243,6 +285,10 @@ function normalizeWeather(raw) {
 function normalizeConfig(raw) {
   if (!raw || typeof raw !== "object") return null;
   const theme = ["auto", "light", "dark"].includes(raw.theme) ? raw.theme : "auto";
+  const accent = ACCENTS.includes(raw.accent) ? raw.accent : "ember";
+  const font = FONTS.includes(raw.font) ? raw.font : "editorial";
+  const itemCount = ITEM_COUNTS.includes(Number(raw.itemCount)) ? Number(raw.itemCount) : MAX_LIST;
+  const hideRead = raw.hideRead === true;
   const prevWeather = normalizeWeather(raw.weather);
   const columns = Array.isArray(raw.columns)
     ? raw.columns.map((column, index) => {
@@ -259,6 +305,7 @@ function normalizeConfig(raw) {
           id: String(column.id || uid()),
           title: String(column.title || "").trim() || t("column.default", { n: index + 1 }),
           view: column.view === "gallery" ? "gallery" : "list",
+          width: CARD_WIDTHS.includes(column.width) ? column.width : "standard",
           sources,
         };
       })
@@ -266,6 +313,10 @@ function normalizeConfig(raw) {
   return {
     version: 1,
     theme,
+    accent,
+    font,
+    itemCount,
+    hideRead,
     weather: prevWeather,
     weatherAuto: raw.weatherAuto !== false,
     updatedAt: Number(raw.updatedAt) || 0,
@@ -277,6 +328,10 @@ function seedConfig() {
   return {
     version: 1,
     theme: "auto",
+    accent: "ember",
+    font: "editorial",
+    itemCount: MAX_LIST,
+    hideRead: false,
     weather: null,
     weatherAuto: true,
     updatedAt: Date.now(),
@@ -284,6 +339,7 @@ function seedConfig() {
       id: uid(),
       title: t(spec.titleKey),
       view: spec.view,
+      width: "standard",
       sources: spec.sourceIds
         .map((id) => sourceById(id))
         .filter(Boolean)
@@ -334,10 +390,20 @@ async function boot() {
   const cachedWeather = all[WEATHER_KEY];
   if (cachedWeather && Number.isFinite(cachedWeather.temperature)) weatherCache = cachedWeather;
 
+  const storedRead = all[READ_KEY];
+  if (storedRead && typeof storedRead === "object") {
+    for (const [url, at] of Object.entries(storedRead)) {
+      const stamp = Number(at);
+      if (typeof url === "string" && Number.isFinite(stamp)) readState[url] = stamp;
+    }
+    pruneRead();
+  }
+
   await loadLicense();
   bindChrome();
   applyLicenseUI();
   applyTheme();
+  applyAppearance();
   renderClock();
   setInterval(renderClock, 30_000);
   renderBoard({ animate: true });
@@ -374,6 +440,10 @@ function bindChrome() {
   themeBtn.addEventListener("click", toggleTheme);
   proBtn.replaceChildren(iconEl("pro"));
   proBtn.addEventListener("click", () => openLicenseDialog());
+  appearanceBtn.replaceChildren(iconEl("palette"));
+  appearanceBtn.title = t("appearance.open");
+  appearanceBtn.setAttribute("aria-label", t("appearance.open"));
+  appearanceBtn.addEventListener("click", openAppearanceDialog);
   addTopBtn.replaceChildren(iconEl("plus"));
   addTopBtn.addEventListener("click", () => openEditor());
   weatherBtn.addEventListener("click", openWeatherDialog);
@@ -401,7 +471,36 @@ function bindChrome() {
     if (activeMenu && !activeMenu.contains(event.target)) closeMenu();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && activeMenu) closeMenu();
+    if (event.key === "Escape" && activeMenu) {
+      closeMenu();
+      return;
+    }
+    if (activeDialog || activeMenu) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if (event.key === "r" || event.key === "R") {
+      event.preventDefault();
+      refreshAll();
+      return;
+    }
+    const index = Number(event.key);
+    if (!Number.isInteger(index) || index < 1 || index > 9) return;
+    const card = board.querySelectorAll(".card")[index - 1];
+    if (!card) return;
+    event.preventDefault();
+    const left = card.getBoundingClientRect().left - board.getBoundingClientRect().left + board.scrollLeft;
+    board.scrollTo({ left: Math.max(0, left - 8), behavior: "smooth" });
+  });
+  board.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a[data-read-url]") : null;
+    if (!link) return;
+    markRead(link.dataset.readUrl);
+    if (!config.hideRead) return;
+    const item = link.closest(".story, .hero, .gallery-hero, .gallery-tile");
+    if (!item) return;
+    item.classList.add("is-read");
+    setTimeout(() => item.remove(), 260);
   });
   permissionsApi?.onAdded?.addListener(() => {
     auditFeedAccess();
@@ -442,6 +541,11 @@ function toggleTheme() {
   config.theme = resolvedTheme() === "dark" ? "light" : "dark";
   applyTheme();
   saveConfig();
+}
+
+function applyAppearance() {
+  document.documentElement.dataset.accent = ACCENTS.includes(config.accent) ? config.accent : "ember";
+  document.documentElement.dataset.font = FONTS.includes(config.font) ? config.font : "editorial";
 }
 
 function renderBoard({ animate = false } = {}) {
@@ -1041,6 +1145,136 @@ function openLicenseDialog(reason = "") {
   });
 }
 
+function openAppearanceDialog() {
+  if (activeDialog) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "appearance";
+  dialog.setAttribute("aria-label", t("appearance.title"));
+  dialog.innerHTML = `
+    <div class="appearance-shell">
+      <header class="appearance-head">
+        <div>
+          <p class="eyebrow">${t("appearance.eyebrow")}</p>
+          <h2>${t("appearance.title")}</h2>
+        </div>
+        <button class="icon-btn appearance-close" type="button" aria-label="${t("common.close")}"></button>
+      </header>
+      <div class="appearance-body">
+        <section class="appearance-group">
+          <span class="field-label">${t("appearance.accent")}</span>
+          <div class="accent-options" role="radiogroup" aria-label="${t("appearance.accent")}">
+            ${ACCENTS.map(
+              (name) =>
+                `<button class="accent-swatch accent-${name}" type="button" role="radio" aria-checked="false" data-accent="${name}" title="${t(`accent.${name}`)}"></button>`
+            ).join("")}
+          </div>
+        </section>
+        <section class="appearance-group">
+          <span class="field-label">${t("appearance.font")}</span>
+          <div class="font-options" role="radiogroup" aria-label="${t("appearance.font")}">
+            ${FONTS.map(
+              (name) =>
+                `<button class="font-option" type="button" role="radio" aria-checked="false" data-font="${name}">${t(`appearance.font.${name}`)}</button>`
+            ).join("")}
+          </div>
+        </section>
+        <section class="appearance-group">
+          <span class="field-label">${t("appearance.items")}</span>
+          <div class="count-options" role="radiogroup" aria-label="${t("appearance.items")}">
+            ${ITEM_COUNTS.map(
+              (count) =>
+                `<button class="count-option" type="button" role="radio" aria-checked="false" data-count="${count}">${count}</button>`
+            ).join("")}
+          </div>
+        </section>
+        <section class="appearance-group">
+          <label class="read-toggle">
+            <input type="checkbox" class="hide-read">
+            <span>${t("appearance.hideRead")}</span>
+          </label>
+          <button class="data-link clear-read" type="button">${t("appearance.clearRead")}</button>
+          <p class="appearance-hint" role="status"></p>
+        </section>
+      </div>
+    </div>`;
+
+  document.body.append(dialog);
+  activeDialog = dialog;
+  dialog.showModal();
+
+  const closeBtn = dialog.querySelector(".appearance-close");
+  const hideRead = dialog.querySelector(".hide-read");
+  const hint = dialog.querySelector(".appearance-hint");
+  const clearBtn = dialog.querySelector(".clear-read");
+
+  const sync = () => {
+    for (const btn of dialog.querySelectorAll(".accent-swatch")) {
+      btn.setAttribute("aria-checked", String(btn.dataset.accent === config.accent));
+    }
+    for (const btn of dialog.querySelectorAll(".font-option")) {
+      btn.setAttribute("aria-checked", String(btn.dataset.font === config.font));
+    }
+    for (const btn of dialog.querySelectorAll(".count-option")) {
+      btn.setAttribute("aria-checked", String(Number(btn.dataset.count) === Number(config.itemCount)));
+    }
+    hideRead.checked = config.hideRead === true;
+  };
+
+  closeBtn.append(iconEl("close"));
+  const close = () => dialog.close();
+  closeBtn.addEventListener("click", close);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => {
+    if (activeDialog === dialog) activeDialog = null;
+    dialog.remove();
+  });
+
+  for (const btn of dialog.querySelectorAll(".accent-swatch")) {
+    btn.addEventListener("click", () => {
+      config.accent = btn.dataset.accent;
+      applyAppearance();
+      saveConfig();
+      sync();
+    });
+  }
+
+  for (const btn of dialog.querySelectorAll(".font-option")) {
+    btn.addEventListener("click", () => {
+      config.font = btn.dataset.font;
+      applyAppearance();
+      saveConfig();
+      sync();
+    });
+  }
+
+  for (const btn of dialog.querySelectorAll(".count-option")) {
+    btn.addEventListener("click", () => {
+      config.itemCount = Number(btn.dataset.count);
+      saveConfig();
+      renderBoard();
+      sync();
+    });
+  }
+
+  hideRead.addEventListener("change", () => {
+    config.hideRead = hideRead.checked;
+    saveConfig();
+    renderBoard();
+  });
+
+  clearBtn.addEventListener("click", async () => {
+    clearBtn.disabled = true;
+    await clearReadHistory();
+    hint.textContent = t("appearance.cleared");
+    renderBoard();
+    clearBtn.disabled = false;
+  });
+
+  sync();
+}
+
 function openWeatherDialog() {
   if (activeDialog) return;
   const dialog = document.createElement("dialog");
@@ -1219,6 +1453,9 @@ function emptyBoard() {
 function cardEl(column, index, animate = false) {
   const card = el("article", "card");
   card.dataset.col = column.id;
+  if (CARD_WIDTHS.includes(column.width) && column.width !== "standard") {
+    card.classList.add(`w-${column.width}`);
+  }
   card.style.setProperty("--i", String(index));
   if (animate) card.classList.add("is-entering");
 
@@ -1262,7 +1499,11 @@ function cardEl(column, index, animate = false) {
   const body = el("div", "card-body");
   const failed = column.sources.filter((source) => errors.has(source.url));
   const blocked = column.sources.filter((source) => missingAccess.has(originPattern(source.url)));
-  const items = mergedItems(column);
+  const limit = Math.min(
+    ITEM_COUNTS.includes(Number(config.itemCount)) ? Number(config.itemCount) : MAX_LIST,
+    column.view === "gallery" ? MAX_GALLERY : MAX_LIST
+  );
+  const items = mergedItems(column).slice(0, limit);
 
   if (items.length) {
     if (blocked.length) body.append(accessNote(column, blocked));
@@ -1316,6 +1557,7 @@ function mergedItems(column) {
     }
   }
   items.sort((a, b) => (b.date || 0) - (a.date || 0));
+  if (config.hideRead) return items.filter((item) => !readState[item.link]);
   return items;
 }
 
@@ -1334,6 +1576,7 @@ function renderHero(item) {
   const link = el("a", "hero");
   link.href = item.link;
   link.rel = "noreferrer";
+  link.dataset.readUrl = item.link;
 
   const media = el("figure", "hero-media");
   const image = makeImage(item.image, { lazy: false });
@@ -1351,6 +1594,7 @@ function renderStory(item) {
   const link = el("a", "story");
   link.href = item.link;
   link.rel = "noreferrer";
+  link.dataset.readUrl = item.link;
 
   const text = el("div", "story-text");
   text.append(storyMeta(item));
@@ -1387,6 +1631,7 @@ function renderGallery(body, items) {
   const heroLink = el("a", "gallery-hero");
   heroLink.href = hero.link;
   heroLink.rel = "noreferrer";
+  heroLink.dataset.readUrl = hero.link;
   heroLink.setAttribute("aria-label", `${hero.source.title}：${hero.title}`);
 
   const image = makeImage(hero.image, { lazy: false });
@@ -1404,6 +1649,7 @@ function renderGallery(body, items) {
     const tile = el("a", "gallery-tile");
     tile.href = item.link;
     tile.rel = "noreferrer";
+    tile.dataset.readUrl = item.link;
     tile.title = item.title;
     tile.setAttribute("aria-label", `${item.source.title}：${item.title}`);
 
@@ -1902,6 +2148,7 @@ function openEditor(existing = null) {
   const hiddenCount = Math.max(0, config.columns.length - FREE_COLUMNS);
   let selected = existing ? existing.sources.map((source) => ({ ...source })) : [];
   let view = existing?.view === "gallery" ? "gallery" : "list";
+  let width = CARD_WIDTHS.includes(existing?.width) ? existing.width : "standard";
   let viewTouched = false;
   let category = "all";
   let searchSeq = 0;
@@ -1939,6 +2186,23 @@ function openEditor(existing = null) {
                 <input type="radio" name="editor-view" value="gallery">
                 <span class="layout-preview preview-gallery" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
                 <span class="layout-name">${t("editor.gallery")}</span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="field width-field">
+            <legend class="field-label">${t("editor.width")}</legend>
+            <div class="width-options">
+              <label class="width-option">
+                <input type="radio" name="editor-width" value="narrow">
+                <span>${t("width.narrow")}</span>
+              </label>
+              <label class="width-option">
+                <input type="radio" name="editor-width" value="standard">
+                <span>${t("width.standard")}</span>
+              </label>
+              <label class="width-option">
+                <input type="radio" name="editor-width" value="wide">
+                <span>${t("width.wide")}</span>
               </label>
             </div>
           </fieldset>
@@ -2013,6 +2277,13 @@ function openEditor(existing = null) {
       }
       view = radio.value;
       viewTouched = true;
+    });
+  }
+
+  for (const radio of dialog.querySelectorAll('input[name="editor-width"]')) {
+    radio.checked = radio.value === width;
+    radio.addEventListener("change", () => {
+      if (radio.checked) width = radio.value;
     });
   }
 
@@ -2364,7 +2635,7 @@ function openEditor(existing = null) {
     saveBtn.disabled = true;
     saveBtn.textContent = t("editor.saving");
     const title = titleInput.value.trim() || autoTitle(selected);
-    const payload = { title, view, sources: selected.map((source) => ({ ...source })) };
+    const payload = { title, view, width, sources: selected.map((source) => ({ ...source })) };
 
     if (isEdit) Object.assign(existing, payload);
     else config.columns.push({ id: uid(), ...payload });

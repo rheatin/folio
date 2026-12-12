@@ -21,6 +21,9 @@ Built for image-heavy sources: a lead image plus a two-column masonry grid, with
 **Quiet and readable**
 Generous side margins, vertical scrolling inside each column, and horizontal paging when the page fills up. Follows the system light/dark preference, and you can switch manually. A new tab shows the local cache first and updates it in the background; if you were still reading, one click takes you back to the content from before the refresh.
 
+**Read your way**
+Every column can be narrow, standard, or wide. The appearance panel offers 5 accent colors, 3 typeface pairings, and 10 / 20 / 34 items per column; articles you open are marked read, and you can hide them. Shortcuts: 1–9 jump to a column, R refreshes, Esc closes dialogs.
+
 **Weather and source discovery**
 Optionally allow location on first use to pick a city automatically, or search for one manually. 28 curated sources built in, Feedly search, or paste any RSS / Atom address.
 
